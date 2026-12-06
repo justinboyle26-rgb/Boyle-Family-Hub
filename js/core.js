@@ -200,7 +200,7 @@ function closeSidebarMobile(){
 // APP START
 // ══════════════════════════════════════
 function startApp(){
-  applyTheme(state.theme);
+  applyTheme(state.theme);setTimeout(pushRefresh,5000);
   document.getElementById('setup-screen').style.display='none';
   document.getElementById('app').style.display='block';
   updateFsIcon();

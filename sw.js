@@ -2,7 +2,7 @@
 // The page is always fetched fresh when online (so HUB_BUILD updates land); the cache is only a fallback.
 const SHELL='hub-shell-v2',LIBS='hub-libs-v1';
 const SCOPE=new URL('./',self.location).href;
-const PRECACHE=['./','manifest.json','favicon.png','icon-192.png','icon-512.png','apple-touch-icon.png','news.json','css/hub.css',...['core','tasks','calendar','daily-office','settings','workouts','input','glance','groceries-meals','smart','boot'].map(n=>`js/${n}.js`)];
+const PRECACHE=['./','manifest.json','favicon.png','icon-192.png','icon-512.png','apple-touch-icon.png','news.json','css/hub.css',...['core','tasks','calendar','daily-office','settings','workouts','input','glance','groceries-meals','smart','push','boot'].map(n=>`js/${n}.js`)];
 const LIBS_PRE=['app','auth','database'].map(n=>`https://www.gstatic.com/firebasejs/10.8.0/firebase-${n}-compat.js`);
 const LIB_HOSTS=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>Promise.all(PRECACHE.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))).then(()=>caches.open(LIBS)).then(c=>Promise.all(LIBS_PRE.map(u=>c.match(u).then(h=>h||fetch(u,{mode:'no-cors'}).then(r=>c.put(u,r))).catch(()=>{})))).then(()=>self.skipWaiting()));});
@@ -32,3 +32,6 @@ self.addEventListener('fetch',e=>{
     e.respondWith(caches.open(LIBS).then(c=>c.match(req).then(hit=>hit||fetch(req).then(r=>{if(r&&(r.ok||r.type==='opaque'))c.put(req,r.clone());return r;}))));
   }
 });
+// Phone reminders: the bot (.github/push-reminders.mjs) sends data-only Firebase Cloud Messaging pushes; show them and open the hub on tap.
+self.addEventListener('push',e=>{let j={};try{j=e.data?e.data.json():{};}catch(_){j={body:e.data?e.data.text():''};}const d=j.data||j.notification||j;e.waitUntil(self.registration.showNotification(d.title||'Boyle Family Hub',{body:d.body||'',tag:d.tag||undefined,renotify:!!d.tag,icon:'icon-192.png',badge:'icon-192.png',data:{url:d.url||'./'}}));});
+self.addEventListener('notificationclick',e=>{e.notification.close();const url=new URL((e.notification.data&&e.notification.data.url)||'./',SCOPE).href;e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(c=>c.url.startsWith(SCOPE));return c?c.focus():self.clients.openWindow(url);}));});

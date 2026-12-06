@@ -31,8 +31,8 @@ async function api(url, opt = {}) {
 }
 const fb = (path, method = 'GET', data) => api(`${DB}/${path}.json`, { method, body: data === undefined ? undefined : JSON.stringify(data) });
 
-// The hub's own event-vs-todo rules, read straight from index.html so they never drift.
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+// The hub's own event-vs-todo rules, read straight from js/glance.js so they never drift.
+const html = fs.readFileSync(new URL('../js/glance.js', import.meta.url), 'utf8');
 const rx = ['SCHOOL_RE', 'CHORE_RE', 'ERRAND_RE', 'EVENT_RE'].map(n => html.match(new RegExp(`^const ${n}=.*$`, 'm'))[0]).join('\n');
 const fn = html.match(/^function taskKind\(t\)\{[\s\S]*?\n\}/m)[0];
 const taskKind = new Function(`${rx}\n${fn}\nreturn taskKind;`)();

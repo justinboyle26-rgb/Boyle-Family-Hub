@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/gcal-sync.mjs', '.github/workflows/gcal.yml']
+    paths: ['.github/gcal-sync.mjs', '.github/push-reminders.mjs', '.github/workflows/gcal.yml']
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
-            index.html
+            js
             .github
       - uses: actions/setup-node@v4
         with:
@@ -33,3 +33,9 @@ jobs:
           GCAL_SA_KEY: ${{ secrets.GCAL_SA_KEY }}
           FIREBASE_DB_URL: https://boyle-family-hub-2533b-default-rtdb.firebaseio.com
         run: node .github/gcal-sync.mjs
+      - name: Send phone reminders
+        if: always()
+        env:
+          GCAL_SA_KEY: ${{ secrets.GCAL_SA_KEY }}
+          FIREBASE_DB_URL: https://boyle-family-hub-2533b-default-rtdb.firebaseio.com
+        run: node .github/push-reminders.mjs
