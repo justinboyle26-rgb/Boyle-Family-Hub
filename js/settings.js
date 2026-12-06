@@ -123,8 +123,7 @@ function renderSettings(){
     <div class="settings-row"><div><div class="settings-row-label">Weather on the Glance screen</div><div class="settings-row-sub">${state.weatherLoc?'Showing weather for <b>'+escHtml(state.weatherLoc.name)+'</b> (shared with every device)':'Enter your city to show today\u2019s weather and a 5-day forecast'}</div></div></div>
     <div class="wx-row" style="margin-top:8px"><input type="text" id="s-wx-city" placeholder="City, State — e.g. Bella Vista, AR" value="" style="flex:1;min-width:200px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:inherit;font-size:.9rem;outline:none" onkeydown="if(event.key==='Enter')saveWeatherLoc()"><button class="btn btn-primary btn-sm" onclick="saveWeatherLoc()">Set location</button>${state.weatherLoc?'<button class="btn btn-ghost btn-sm" onclick="clearWeatherLoc()">Remove</button>':''}</div>
   </div>
-  <div class="settings-section"><h4>📰 News</h4>
-    <div class="settings-row"><div><div class="settings-row-label">Daily Wire headlines on the Glance screen</div><div class="settings-row-sub">Rotates through the latest headlines; tap one to open the story (this device only). Headlines refresh about every 2 hours.</div></div><button class="toggle ${glanceCfg.news!==false?'on':''}" onclick="setNewsEnabled()"></button></div>
+  <div class="settings-section"><h4>ℹ️ About</h4>
     <div class="settings-row"><div><div class="settings-row-label">Hub version</div><div class="settings-row-sub">${HUB_BUILD} · screens update themselves within ~10 minutes of a new version</div></div></div>
   </div>
   <div class="settings-section"><h4>📷 Fridge photo</h4>

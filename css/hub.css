@@ -848,17 +848,22 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 .brk-wx-ico { font-size: 1.8rem; line-height: 1; font-family: var(--emoji); }
 .brk-wx-tip { color: var(--accent4); font-weight: 600; margin-top: 2px; font-family: 'Inter', var(--emoji); }
 .brk-wx-sun { color: var(--text3); font-size: .78rem; margin-top: 2px; }
-/* News strip */
-.gl-news { flex-shrink: 0; animation: none !important; background: rgba(255,255,255,.82); border: 1px solid var(--border); border-radius: 18px; padding: 12px 16px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; animation: gl-in .4s ease; }
-.gl-news-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.gl-news-meta { font-size: 12px; color: var(--text3); font-weight: 600; white-space: nowrap; }
-.gl-news-title { font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 18px; line-height: 1.25; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.gl-news-sum { font-size: 13.5px; color: var(--text2); line-height: 1.35; min-height: 2.7em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.gl-news-dots { display: flex; gap: 4px; margin-top: 2px; }
-.gl-news-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(25,45,35,.16); }
-.gl-news-dots span.on { background: var(--accent); width: 14px; border-radius: 3px; }
 .gl-wx-wait { opacity: .8; }
-@media (max-height: 820px) and (min-width: 769px) and (orientation: landscape) { .gl-news { padding: 8px 14px 6px; } .gl-news-title { font-size: 15px; -webkit-line-clamp: 1; min-height: 1.25em; } .gl-news-sum { -webkit-line-clamp: 1; font-size: 12.5px; min-height: 1.35em; } .gl-news-dots { display: none; } }
+/* Saint of the day (collapsible) */
+.gl-saint { flex-shrink: 0; background: rgba(255,255,255,.88); border: 1px solid var(--border); border-radius: 18px; min-width: 0; overflow: hidden; }
+.gl-saint-h { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; min-height: 44px; }
+.gl-saint-name { flex: 1; min-width: 0; font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 17px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-saint-chev { color: var(--text3); font-size: 15px; }
+.gl-saint-b { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+.gl-saint-sum { font-size: 14px; color: var(--text2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gl-saint.life .gl-saint-sum { -webkit-line-clamp: unset; }
+.gl-saint-life { max-height: 38vh; overflow-y: auto; -webkit-overflow-scrolling: touch; font-size: 14.5px; line-height: 1.5; color: var(--text); padding-right: 4px; }
+.gl-saint-life p { margin: 0 0 8px; }
+.gl-saint-collect { color: var(--text2); font-style: italic; }
+.gl-saint-act { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-height: 820px) and (min-width: 769px) and (orientation: landscape) { .gl-saint-h { padding: 6px 14px; min-height: 36px; } .gl-saint-sum { -webkit-line-clamp: 2; font-size: 13px; } .gl-saint-life { max-height: 30vh; } }
+@media (max-width: 559px) { .gl-saint-h { flex-wrap: wrap; row-gap: 2px; } .gl-saint-name { flex-basis: calc(100% - 30px); order: 3; font-size: 15.5px; white-space: normal; } .gl-saint-chev { margin-left: auto; } }
+@media (orientation: portrait) and (min-width: 1000px) { .gl-saint { border-radius: 24px; } .gl-saint-h { padding: 14px 22px; } .gl-saint-name { font-size: 24px; } .gl-saint-b { padding: 0 22px 16px; } .gl-saint-sum, .gl-saint-life { font-size: 18px; } }
 @media (orientation: portrait) and (min-width: 560px) and (max-width: 759px) {
   .glance { gap: 10px !important; padding: 22px 20px 16px !important; }
   .gl-time { font-size: clamp(56px, 7vh, 96px) !important; } .gl-date { margin-top: 4px !important; }
@@ -869,10 +874,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
   .gl-fcard { padding: 5px 3px !important; gap: 2px !important; }
   .gl-fav { width: 34px !important; height: 34px !important; } .gl-fav .ov-ring { width: 34px; height: 34px; } .gl-fav .gl-av { inset: 4px !important; font-size: .72rem !important; }
   .gl-fname { font-size: 12px !important; } .gl-fsub { font-size: 10.5px !important; }
-  .gl-news-title { -webkit-line-clamp: 1; min-height: 1.25em !important; }
 }
-@media (orientation: portrait) and (min-width: 560px) and (max-width: 759px) { .gl-news { padding: 9px 12px 7px; gap: 2px; } .gl-news-title { font-size: 15.5px; } .gl-news-sum { display: none; } .gl-news-dots { display: none; } }
-@media (orientation: portrait) and (min-width: 1000px) { .gl-news { padding: 18px 22px; border-radius: 24px; } .gl-news-title { font-size: 26px; } .gl-news-sum { font-size: 18px; } .gl-news-meta { font-size: 15px; } }
 .gl-fam-h { gap: 10px; }
 .gl-fam-h .gl-hint { margin-left: auto; }
 .gl-fs-btn { order: 3; flex-shrink: 0; border: 1px solid var(--border); background: rgba(255,255,255,.85); color: var(--text2); font: 600 13px 'Inter', var(--emoji); padding: 7px 14px; border-radius: 12px; cursor: pointer; min-height: 36px; }
@@ -888,7 +890,6 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
   .gl-fav { width: 30px; height: 30px; } .gl-fav .ov-ring { width: 30px; height: 30px; } .gl-fav .gl-av { inset: 4px; font-size: .68rem; }
   .gl-fname { font-size: 11.5px; } .gl-fsub { font-size: 10px; white-space: normal; line-height: 1.15; }
   .gl-fam-h .gl-hint { display: none; }
-  .gl-news { padding: 7px 12px 6px; } .gl-news-title { font-size: 14px; -webkit-line-clamp: 1; min-height: 1.25em; } .gl-news-sum, .gl-news-dots { display: none; }
   .gl-days { gap: 8px; } .gl-day { padding: 8px 9px 6px; gap: 5px; }
   .gl-report-sun { display: none; } .gl-report { font-size: 11.5px; padding: 4px 7px; }
 }
@@ -903,7 +904,7 @@ body::before { background: radial-gradient(1000px 700px at 0% -10%, rgba(187,247
 /* …and normal dark text again inside white cards, inputs, buttons and pop-ups */
 .task-item, .ov-card, .ov-stat, .ov-up-item, .kanban-col, .kanban-card, .lv-wrap, .link-tile, .wk-card, .cal-cell, .cal-breakout,
 .settings-section, .office-content, .import-zone, .meal-day, .meal-lib-chip, .add-task-bar, .gcal-banner, .sheets-banner, .family-card,
-.groc-col, .groc-migrate, .frz-card, .gl-day, .gl-fcard, .gl-wx, .gl-chip, .gl-news, .gl-meal, .gl-fs-btn,
+.groc-col, .groc-migrate, .frz-card, .gl-day, .gl-fcard, .gl-wx, .gl-chip, .gl-saint, .gl-meal, .gl-fs-btn,
 .btn-ghost, .icon-btn, .view-toggle-btn, .kfilter-dd-btn, .kfilter-panel, .kctl select, .office-btn, .wk-mode-btn, .rot-chip, .theme-toggle-btn,
 .content input, .content select, .content textarea, .modal, .toast, .vkb, .ov-nums > div, .import-preview, .m-count, .cal-more, .qa-chip {
   --text: #15231C; --text2: #3A4C42; --text3: #5A6B61; --border: rgba(25,45,35,.12); color: var(--text);
@@ -1071,7 +1072,7 @@ body.vkb-active .modal-overlay { align-items: flex-start; padding-top: 10px; }
 body.vkb-active .modal { max-height: calc(100vh - 340px); overflow-y: auto; }
 @media (max-width: 768px) { body.vkb-active .modal { max-height: calc(100vh - 300px); } }
 /* Crisp white cards on the moss background */
-.gl-day, .gl-fcard, .gl-wx, .gl-news, .gl-chip { background: rgba(255,255,255,.95) !important; }
+.gl-day, .gl-fcard, .gl-wx, .gl-chip, .gl-saint { background: rgba(255,255,255,.95) !important; }
 .gl-day.today { background: #fff !important; }
 .gl-chip.gl-next { background: #E6F1EA !important; }
 .task-item, .ov-card, .ov-stat, .kanban-card, .meal-day, .frz-card:not(.frz-add), .groc-col, .link-tile, .wk-card, .settings-section, .office-content, .cal-breakout, .add-task-bar { background: rgba(255,255,255,.96); }

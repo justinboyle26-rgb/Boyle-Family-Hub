@@ -66,7 +66,7 @@ The hub has no build step. `index.html` holds only the page markup and loads eve
 - `js/settings.js`: import, settings, Firebase sync, mass update, render view, quick links.
 - `js/workouts.js`: Street Parking workouts.
 - `js/input.js`: on-screen keyboard, icon rail, natural-language quick add, chore rotation.
-- `js/glance.js`: Glance idle screen (events, weather, news), meal plan to groceries, auto-update, news headlines.
+- `js/glance.js`: Glance idle screen (events, weather, saint of the day), meal plan to groceries, auto-update, saint of the day.
 - `js/groceries-meals.js`: groceries, meal plan and freezer meals.
 - `js/smart.js`: smart hub (brief, auto-roll, kid mode, rotation, dinner ideas, learned groceries, before-you-leave).
 - `js/push.js`: phone reminders opt-in (Settings → Phone reminders); `.github/push-reminders.mjs` sends them every 10 minutes from the Google Calendar workflow.

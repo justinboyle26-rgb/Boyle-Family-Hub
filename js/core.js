@@ -207,7 +207,7 @@ function startApp(){
   renderSidebar();renderSidebarLists();setView('overview');startFirebaseListener();
   setTimeout(showGlance,0);
   weatherTick();
-  newsInit();
+  saintInit();
   updateInit();
   if(state.gcalKey&&state.gcalId)fetchGoogleCalendarEvents();
 }

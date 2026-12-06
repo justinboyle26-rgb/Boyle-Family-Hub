@@ -195,6 +195,7 @@ function renderGlance(){
   // Family overview (people only; Groceries has its own list now)
   let fam=state.members.map(m=>{const s=ovMemberStats(m.id);return`<div class="gl-fcard" role="button" tabindex="0" onclick="event.stopPropagation();hideGlance();selectMemberFromCard('${m.id}')"><div class="gl-fav">${ovRingSvg(s.pct,m.color,44)}<span class="gl-av" style="background:${hexA(m.color,'22')};color:${m.color}">${memberAvatarHtml(m,32)}</span></div><div class="gl-fwho"><div class="gl-fname">${escHtml(m.name)}</div><div class="gl-fsub">${s.leftToday} left today${s.late?` · <b style="color:var(--accent2)">${s.late} late</b>`:''}</div></div></div>`;}).join('');
   fam+=`<div class="gl-fcard" role="button" tabindex="0" onclick="event.stopPropagation();hideGlance();navTo('groceries')"><div class="gl-fav"><span class="gl-av" style="inset:0;background:rgba(184,110,0,.14);color:var(--accent4)">🛒</span></div><div class="gl-fwho"><div class="gl-fname">Groceries</div><div class="gl-fsub">${need.length} needed · ${low.length} low</div></div></div>`;
+  const _sl=el.querySelector('.gl-saint-life'),_slTop=_sl?_sl.scrollTop:0;
   el.innerHTML=`<div class="gl-top"><div class="gl-clock"><div class="gl-time" id="gl-time">${hh%12||12}:${pad(mm)}<span class="gl-ampm">${hh<12?'AM':'PM'}</span></div><div class="gl-date">${now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div></div>${wxNow}</div>
   <div class="gl-tell-bar gl-stay" onclick="event.stopPropagation()">
     <div class="gl-tell">
@@ -210,8 +211,9 @@ function renderGlance(){
   ${briefHtml('glance')}
   <div class="gl-days">${days}</div>
   <section class="gl-meals" onclick="event.stopPropagation();hideGlance();navTo('meals')" title="Open the meal plan"><div class="gl-meals-h">🍽 Dinners</div><div class="gl-meals-row">${meals}</div></section>
-  ${glNewsHtml()}
+  ${glSaintHtml()}
   <section class="gl-fam"><div class="gl-fam-h"><span class="gl-label">Family overview</span><button type="button" class="gl-kid-btn" onclick="event.stopPropagation();openKidMode()">⭐ Kid check-off</button><button type="button" class="gl-fs-btn" onclick="event.stopPropagation();toggleFullscreen()" aria-label="${isFullscreen()?'Exit full screen':'Full screen'}">${isFullscreen()?'⤡ Exit full screen':'⤢ Full screen'}</button><span class="gl-hint">Tell the hub · tap a person for their tasks · tap empty space for the rest of the Hub</span></div><div class="gl-fgrid">${fam}</div></section>`;
+  if(_slTop){const sl=el.querySelector('.gl-saint-life');if(sl)sl.scrollTop=_slTop;}
   el.classList.toggle('gl-night',(hh*60+mm>=21*60+30)||hh<6);
   const tell=document.getElementById('gl-tell');if(tell&&window._glTellDraft){tell.value=window._glTellDraft;renderTellPreview();}
   glanceFit();
@@ -231,8 +233,8 @@ function glanceFit(){
 }
 var _glFitT=null;
 window.addEventListener('resize',()=>{clearTimeout(_glFitT);_glFitT=setTimeout(()=>{if(glanceOpen())renderGlance();},200);});
-function showGlance(){const el=document.getElementById('glance');if(!el)return;newsRotateStart();clearTimeout(_glanceIdleT);renderGlance();el.classList.add('open');el.setAttribute('aria-hidden','false');clearInterval(_glanceClockT);_glanceClockT=setInterval(renderGlance,20000);if(typeof vkbHide==='function')vkbHide();if(window.innerWidth<=768)closeSidebarMobile();document.body.classList.remove('rail-open');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));const nb=document.getElementById('nav-glance');if(nb)nb.classList.add('active');kidAutoTick();}
-function hideGlance(){const el=document.getElementById('glance');if(!el)return;clearInterval(_newsRotT);el.classList.remove('open');el.setAttribute('aria-hidden','true');clearInterval(_glanceClockT);glanceResetIdle();document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));const nb=document.getElementById('nav-'+(state.mainView||'overview'));if(nb)nb.classList.add('active');}
+function showGlance(){const el=document.getElementById('glance');if(!el)return;fetchSaint();clearTimeout(_glanceIdleT);renderGlance();el.classList.add('open');el.setAttribute('aria-hidden','false');clearInterval(_glanceClockT);_glanceClockT=setInterval(renderGlance,20000);if(typeof vkbHide==='function')vkbHide();if(window.innerWidth<=768)closeSidebarMobile();document.body.classList.remove('rail-open');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));const nb=document.getElementById('nav-glance');if(nb)nb.classList.add('active');kidAutoTick();}
+function hideGlance(){const el=document.getElementById('glance');if(!el)return;el.classList.remove('open');el.setAttribute('aria-hidden','true');clearInterval(_glanceClockT);glanceResetIdle();document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));const nb=document.getElementById('nav-'+(state.mainView||'overview'));if(nb)nb.classList.add('active');}
 function glanceBusy(){
   if(document.querySelector('.modal-overlay.open'))return true;
   if(document.getElementById('meal-modal')||document.getElementById('mass-update-modal')||document.getElementById('fridge-modal'))return true;
@@ -245,7 +247,7 @@ function glanceIdleFire(){if(!glanceCfg.enabled||glanceOpen())return;if(glanceBu
 function glanceResetIdle(){clearTimeout(_glanceIdleT);if(!glanceCfg.enabled||glanceOpen())return;_glanceIdleT=setTimeout(glanceIdleFire,Math.max(1,+glanceCfg.minutes||5)*60000);}
 function glanceInit(){
   const el=document.getElementById('glance');
-  if(el)el.addEventListener('click',e=>{if(e.target.closest('.gl-stay,.gl-tell-bar,.gl-fcard,.gl-kid-btn,.gl-fs-btn,.gl-school,.gl-meals,.gl-news'))return;hideGlance();});
+  if(el)el.addEventListener('click',e=>{if(e.target.closest('.gl-stay,.gl-tell-bar,.gl-fcard,.gl-kid-btn,.gl-fs-btn,.gl-school,.gl-meals,.gl-saint'))return;hideGlance();});
   const fi=document.getElementById('gl-fridge-file');if(fi)fi.addEventListener('change',fridgePhotoPicked);
   ['pointerdown','keydown','touchstart','wheel','mousemove'].forEach(ev=>document.addEventListener(ev,()=>{if(!glanceOpen())glanceResetIdle();},{passive:true}));
   glanceResetIdle();
@@ -323,28 +325,32 @@ async function checkForUpdate(){
 function updateInit(){clearInterval(_updT);_updT=setInterval(checkForUpdate,10*60000);setTimeout(checkForUpdate,60000);}
 
 // ══════════════════════════════════════
-// NEWS HEADLINES (Daily Wire) — news.json is refreshed by a GitHub Action
+// SAINT OF THE DAY — commemorations from dailyoffice2019.com, cached per day on this device
 // ══════════════════════════════════════
-var _newsT=null,_newsRotT=null;
-async function fetchNews(){
+var _saintT=null,_saintOpen=localStorage.getItem('hubSaintOpen')!=='0',_saintLife=false;
+function saintDateKey(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function saintPick(d){const cs=(d&&d.commemorations)||[];return cs.find(c=>c&&(c.ai_hagiography||c.ai_lesser_feasts_and_fasts||c.ai_one_sentence||(c.links||[]).length)&&!/SUNDAY|SEASON|FERIA/.test((c.rank&&c.rank.name)||''))||null;}
+async function fetchSaint(){
+  const key=saintDateKey();if(state.saint&&state.saint.date===key)return;
+  try{const c=JSON.parse(localStorage.getItem('hubSaint')||'null');if(c&&c.date===key){state.saint=c;if(glanceOpen())renderGlance();return;}}catch(_){}
   try{
-    const r=await fetch('news.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
-    const d=await r.json();state.news={source:d.source||'Daily Wire',items:(d.items||[]).filter(i=>i&&i.title&&i.link).slice(0,12)};
-    if(state.newsIdx==null||state.newsIdx>=state.news.items.length)state.newsIdx=0;
-    if(glanceOpen())renderGlance();
-  }catch(e){console.warn('news',e.message);}
+    const r=await fetch('https://api.dailyoffice2019.com/api/v1/calendar/'+key);if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=await r.json();const c=saintPick(d);
+    state.saint={date:key,day:d.primary_feast||'',name:c?c.name:'',short:c?(c.ai_one_sentence||''):'',life:c?(c.ai_hagiography||c.ai_lesser_feasts_and_fasts||c.biography||''):'',link:c?((c.links||[])[0]||''):'',collect:c?String(c.collect||'').replace(/<[^>]*>/g,''):''};
+    try{localStorage.setItem('hubSaint',JSON.stringify(state.saint));}catch(_){}
+    _saintLife=false;if(glanceOpen())renderGlance();
+  }catch(e){console.warn('saint',e.message);}
 }
-function newsInit(){clearInterval(_newsT);fetchNews();_newsT=setInterval(fetchNews,20*60000);}
-function newsAgo(iso){const t=Date.parse(iso);if(isNaN(t))return'';const m=Math.round((Date.now()-t)/60000);if(m<60)return`${Math.max(m,1)}m ago`;const h=Math.round(m/60);if(h<24)return`${h}h ago`;return`${Math.round(h/24)}d ago`;}
-function glNewsHtml(){
-  if(glanceCfg.news===false||!state.news||!state.news.items.length)return'<div id="gl-news" hidden></div>';
-  const items=state.news.items;const i=(state.newsIdx||0)%items.length;const it=items[i];
-  const dots=items.map((_,k)=>`<span class="${k===i?'on':''}"></span>`).join('');
-  return`<section id="gl-news" class="gl-news" onclick="event.stopPropagation();window.open('${escHtml(it.link).replace(/'/g,'%27')}','_blank','noopener')" title="Open the full story">
-    <div class="gl-news-h"><span class="gl-label" style="color:var(--text3)">📰 ${escHtml(state.news.source)} headlines</span><span class="gl-news-meta">${newsAgo(it.published)}${newsAgo(it.published)?' · ':''}${i+1} of ${items.length}</span></div>
-    <div class="gl-news-title">${escHtml(it.title)}</div>
-    ${it.summary?`<div class="gl-news-sum">${escHtml(it.summary)}</div>`:''}
-    <div class="gl-news-dots">${dots}</div></section>`;
+function saintInit(){clearInterval(_saintT);fetchSaint();_saintT=setInterval(fetchSaint,30*60000);}
+function saintToggle(){_saintOpen=!_saintOpen;localStorage.setItem('hubSaintOpen',_saintOpen?'1':'0');if(!_saintOpen)_saintLife=false;renderGlance();}
+function saintLifeToggle(){_saintLife=!_saintLife;renderGlance();}
+function glSaintHtml(){
+  const s=state.saint;if(!s||!s.name)return'';
+  const paras=t=>escHtml(t).split(/\n\s*\n|\n/).filter(x=>x.trim()).map(x=>`<p>${x}</p>`).join('');
+  return`<section class="gl-saint${_saintOpen?' open':''}${_saintLife?' life':''}" onclick="event.stopPropagation()">
+    <button type="button" class="gl-saint-h" onclick="saintToggle()" aria-expanded="${_saintOpen}"><span class="gl-label">✝️ Saint of the day</span><span class="gl-saint-name">${escHtml(s.name)}</span><span class="gl-saint-chev">${_saintOpen?'▴':'▾'}</span></button>
+    ${_saintOpen?`<div class="gl-saint-b">${s.short?`<div class="gl-saint-sum">${escHtml(s.short)}</div>`:''}
+      ${_saintLife&&s.life?`<div class="gl-saint-life">${paras(s.life)}${s.collect?`<p class="gl-saint-collect"><b>Collect.</b> ${escHtml(s.collect)}</p>`:''}</div>`:''}
+      <div class="gl-saint-act">${s.life?`<button type="button" class="btn btn-ghost btn-sm" onclick="saintLifeToggle()">${_saintLife?'Hide the Life':'📖 Read the Life'}</button>`:''}${s.link?`<button type="button" class="btn btn-ghost btn-sm" onclick="window.open('${escHtml(s.link).replace(/'/g,'%27')}','_blank','noopener')">More ↗</button>`:''}</div></div>`:''}
+  </section>`;
 }
-function newsRotateStart(){clearInterval(_newsRotT);_newsRotT=setInterval(()=>{if(!glanceOpen()||!state.news||!state.news.items.length)return;state.newsIdx=((state.newsIdx||0)+1)%state.news.items.length;const box=document.getElementById('gl-news');if(box)box.outerHTML=glNewsHtml();},15000);}
-function setNewsEnabled(){glanceCfg.news=glanceCfg.news===false;saveGlanceCfg();renderSettings();}
