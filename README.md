@@ -52,3 +52,24 @@ If the Firebase CLI is installed and you are logged into this project:
 ```
 firebase deploy --only database
 ```
+
+## File map
+
+The hub has no build step. `index.html` holds only the page markup and loads everything else in order as plain scripts, so globals are shared across files.
+
+- `index.html`: head, page markup, and the inline `HUB_BUILD` line. Screens reload when `HUB_BUILD` changes, and every CSS and JS tag carries `?v=<HUB_BUILD>` so the new files load fresh. To bump, replace the old build string everywhere in `index.html` (for example `sed -i "s/OLD-BUILD/NEW-BUILD/g" index.html`).
+- `css/hub.css`: all hub styles.
+- `js/core.js`: Firebase, setup, state, theme and utils, sidebar, app start, Google Calendar fetch.
+- `js/tasks.js`: tasks view, list page (kanban), list view, task CRUD, celebration, list CRUD, member edit.
+- `js/calendar.js`: overview and calendar.
+- `js/daily-office.js`: Daily Office (2019 BCP).
+- `js/settings.js`: import, settings, Firebase sync, mass update, render view, quick links.
+- `js/workouts.js`: Street Parking workouts.
+- `js/input.js`: on-screen keyboard, icon rail, natural-language quick add, chore rotation.
+- `js/glance.js`: Glance idle screen (events, weather, news), meal plan to groceries, auto-update, news headlines.
+- `js/groceries-meals.js`: groceries, meal plan and freezer meals.
+- `js/smart.js`: smart hub (brief, auto-roll, kid mode, rotation, dinner ideas, learned groceries, before-you-leave).
+- `js/boot.js`: boot and service worker registration.
+- `sw.js`: offline service worker. If you add a JS or CSS file, add it to `PRECACHE` there and add its tag to `index.html`.
+
+Syntax check: `for f in js/*.js sw.js; do node --check "$f"; done`

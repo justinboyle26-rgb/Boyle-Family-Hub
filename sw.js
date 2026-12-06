@@ -1,8 +1,8 @@
 // Boyle Family Hub service worker: lets the hub open and show last-known data offline.
 // The page is always fetched fresh when online (so HUB_BUILD updates land); the cache is only a fallback.
-const SHELL='hub-shell-v1',LIBS='hub-libs-v1';
+const SHELL='hub-shell-v2',LIBS='hub-libs-v1';
 const SCOPE=new URL('./',self.location).href;
-const PRECACHE=['./','manifest.json','favicon.png','icon-192.png','icon-512.png','apple-touch-icon.png','news.json'];
+const PRECACHE=['./','manifest.json','favicon.png','icon-192.png','icon-512.png','apple-touch-icon.png','news.json','css/hub.css',...['core','tasks','calendar','daily-office','settings','workouts','input','glance','groceries-meals','smart','boot'].map(n=>`js/${n}.js`)];
 const LIBS_PRE=['app','auth','database'].map(n=>`https://www.gstatic.com/firebasejs/10.8.0/firebase-${n}-compat.js`);
 const LIB_HOSTS=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>Promise.all(PRECACHE.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))).then(()=>caches.open(LIBS)).then(c=>Promise.all(LIBS_PRE.map(u=>c.match(u).then(h=>h||fetch(u,{mode:'no-cors'}).then(r=>c.put(u,r))).catch(()=>{})))).then(()=>self.skipWaiting()));});
@@ -22,6 +22,8 @@ self.addEventListener('fetch',e=>{
     if(req.mode==='navigate'||path===new URL(SCOPE).pathname){
       e.respondWith(networkFirst(new Request(url.href,{cache:'no-cache',credentials:'same-origin'}),SCOPE,6000));return;
     }
+    // js/ and css/ are loaded as file?v=HUB_BUILD: an exact match is current, otherwise fetch it and drop older copies; any copy will do offline.
+    if(/\/(js|css)\//.test(url.pathname)){e.respondWith(caches.open(SHELL).then(c=>c.match(req).then(hit=>hit||fetch(req).then(r=>{if(r&&r.ok){c.put(req,r.clone());c.keys().then(ks=>ks.forEach(k=>{const u=new URL(k.url);if(u.pathname===url.pathname&&u.href!==url.href)c.delete(k);}));}return r;}).catch(err=>c.match(req,{ignoreSearch:true}).then(h=>{if(h)return h;throw err;})))));return;}
     if(url.pathname.endsWith('/news.json')){e.respondWith(networkFirst(req,url.origin+url.pathname,8000));return;}
     e.respondWith(caches.open(SHELL).then(c=>c.match(req,{ignoreSearch:true}).then(hit=>{const net=fetch(req).then(r=>{if(r&&r.ok)c.put(req,r.clone());return r;});return hit?(net.catch(()=>{}),hit):net;})));
     return;
