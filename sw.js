@@ -2,7 +2,7 @@
 // The page is always fetched fresh when online (so HUB_BUILD updates land); the cache is only a fallback.
 const SHELL='hub-shell-v2',LIBS='hub-libs-v1';
 const SCOPE=new URL('./',self.location).href;
-const PRECACHE=['./','manifest.json','favicon.png','icon-192.png','icon-512.png','apple-touch-icon.png','news.json','css/hub.css',...['core','tasks','calendar','daily-office','settings','workouts','input','glance','groceries-meals','smart','push','boot'].map(n=>`js/${n}.js`)];
+const PRECACHE=['./','manifest.json','favicon.png','icon-192.png','icon-512.png','apple-touch-icon.png','news.json','css/hub.css',...['core','tasks','calendar','daily-office','settings','workouts','input','glance','groceries-meals','smart','push','flyer','boot'].map(n=>`js/${n}.js`)];
 const LIBS_PRE=['app','auth','database'].map(n=>`https://www.gstatic.com/firebasejs/10.8.0/firebase-${n}-compat.js`);
 const LIB_HOSTS=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>Promise.all(PRECACHE.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))).then(()=>caches.open(LIBS)).then(c=>Promise.all(LIBS_PRE.map(u=>c.match(u).then(h=>h||fetch(u,{mode:'no-cors'}).then(r=>c.put(u,r))).catch(()=>{})))).then(()=>self.skipWaiting()));});
