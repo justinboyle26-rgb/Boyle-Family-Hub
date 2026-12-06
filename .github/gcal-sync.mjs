@@ -51,7 +51,7 @@ const DUR = { '5m': 5, '10m': 10, '15m': 15, '30m': 30, '45m': 45, '1h': 60, '90
 const addMin = (t, m) => { const [h, mi] = t.split(':').map(Number), e = h * 60 + mi + m; return `${pad(Math.floor(e / 60) % 24)}:${pad(e % 60)}`; };
 const RRULE = { daily: 'RRULE:FREQ=DAILY', weekdays: 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'RRULE:FREQ=WEEKLY', biweekly: 'RRULE:FREQ=WEEKLY;INTERVAL=2', monthly: 'RRULE:FREQ=MONTHLY', yearly: 'RRULE:FREQ=YEARLY' };
 
-function toGoogle(t, tz) {
+function toGoogle(t, tz, once) {
   const sd = t.dueDate, ed = t.endDate && t.endDate > sd ? t.endDate : sd;
   const ev = { summary: t.title || '(No title)', description: [t.notes || '', 'Added from the Boyle Family Hub'].filter(Boolean).join('\n\n'),
     extendedProperties: { private: { hubTask: String(t.id) } } };
@@ -62,7 +62,7 @@ function toGoogle(t, tz) {
     ev.start = { dateTime: `${sd}T${t.dueTime}:00`, timeZone: tz }; ev.end = { dateTime: `${eday}T${et}:00`, timeZone: tz };
   }
   // A finished recurring task has already spawned its next copy in the hub, so only the live copy repeats.
-  if (t.recurrence && RRULE[t.recurrence] && !t.completed) ev.recurrence = [RRULE[t.recurrence]];
+  if (t.recurrence && RRULE[t.recurrence] && !t.completed && !once) ev.recurrence = [RRULE[t.recurrence]];
   return ev;
 }
 
@@ -118,6 +118,11 @@ async function main() {
     const cutoff = dayAdd(today, -PAST_DAYS);
     // Identical hub events (same title, start and repeat) go to Google once, so copies can't stack up.
     const seen = new Set(), dupes = new Set();
+    // Like the hub: several live copies of one repeating activity repeat only from the newest copy.
+    const rkey = t => { const r = t.recurrence, d = new Date(t.dueDate + 'T12:00:00Z'); return [String(t.title || '').trim().toLowerCase(), t.dueTime || '', r, r === 'weekly' || r === 'biweekly' ? d.getUTCDay() : r === 'monthly' ? d.getUTCDate() : r === 'yearly' ? t.dueDate.slice(5) : ''].join('|'); };
+    const newest = {}, shadow = new Set();
+    for (const t of Object.values(tasks)) if (t && t.id && t.recurrence && t.dueDate && !t.completed) { const k = rkey(t), b = newest[k]; if (!b || t.dueDate > b.dueDate || (t.dueDate === b.dueDate && String(t.id) > String(b.id))) newest[k] = t; }
+    for (const t of Object.values(tasks)) if (t && t.id && t.recurrence && t.dueDate && !t.completed && newest[rkey(t)] !== t) shadow.add(String(t.id));
     for (const t of Object.values(tasks).filter(t => t && t.id && t.dueDate && taskKind(t) === 'event').sort((a, b) => (a.completed ? 1 : 0) - (b.completed ? 1 : 0) || String(a.id).localeCompare(String(b.id)))) {
       const k = [String(t.title || '').trim().toLowerCase(), t.dueDate, t.dueTime || '', t.completed ? '' : t.recurrence || ''].join('|');
       if (seen.has(k)) dupes.add(String(t.id)); else seen.add(k);
@@ -128,7 +133,7 @@ async function main() {
       const c = target(t); if (!c) continue;
       try {
         if (!tz[c.id]) tz[c.id] = (await api(`${CAL}/calendars/${encodeURIComponent(c.id)}`)).timeZone || 'America/New_York';
-        const body = toGoogle(t, tz[c.id]), sig = crypto.createHash('sha1').update(c.id + JSON.stringify(body)).digest('hex');
+        const body = toGoogle(t, tz[c.id], shadow.has(String(t.id))), sig = crypto.createHash('sha1').update(c.id + JSON.stringify(body)).digest('hex');
         const p = pushed[t.id];
         if (p && p.cal === c.id && p.sig === sig) continue;
         if (p && p.cal !== c.id) { await api(`${CAL}/calendars/${encodeURIComponent(p.cal)}/events/${p.gid}`, { method: 'DELETE' }).catch(() => {}); }

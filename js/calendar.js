@@ -64,9 +64,14 @@ function selectMemberFromCard(id){const btn=document.querySelector(`[data-member
 // ══════════════════════════════════════
 // CALENDAR
 // ══════════════════════════════════════
+// Several live copies of one repeating activity (same title, time and pattern) repeat only from the newest copy, so it shows once a day.
+function recurKey(t){const r=t.recurrence,d=new Date(t.dueDate+'T12:00:00');const a=r==='weekly'||r==='biweekly'?d.getDay():r==='monthly'?d.getDate():r==='yearly'?t.dueDate.slice(5):'';return[String(t.title||'').trim().toLowerCase(),t.dueTime||'',r,a].join('|');}
+let _rsRef=null,_rsSet=null;
+function recurShadowed(t){if(_rsRef!==state.tasks){_rsRef=state.tasks;_rsSet=new Set();const best={},live=state.tasks.filter(x=>x&&x.recurrence&&x.dueDate&&!x.completed);live.forEach(x=>{const k=recurKey(x),b=best[k];if(!b||x.dueDate>b.dueDate||(x.dueDate===b.dueDate&&String(x.id)>String(b.id)))best[k]=x;});live.forEach(x=>{if(best[recurKey(x)]!==x)_rsSet.add(x.id);});}return _rsSet.has(t.id);}
 function occursOnDate(task,ds){
   if(!task.recurrence||!task.dueDate)return false;
   if(ds===task.dueDate)return false;
+  if(recurShadowed(task))return false;
   const a=new Date(task.dueDate+'T12:00:00');
   const d=new Date(ds+'T12:00:00');
   if(isNaN(a)||isNaN(d)||d<a)return false;
