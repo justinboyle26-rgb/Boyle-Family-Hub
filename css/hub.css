@@ -1216,3 +1216,19 @@ button.gl-chip { font-family: inherit; cursor: pointer; }
 .gp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: 999px; background: rgba(184,110,0,.1); font-weight: 600; font-size: .88rem; }
 .gp-chip small { font-weight: 500; color: #8A5A1F; }
 .gp-chip button { border: none; background: #fff; color: #2E5E47; font: 700 .76rem 'Inter', sans-serif; padding: 5px 9px; border-radius: 999px; cursor: pointer; }
+/* Glance: fit the screen height, and scroll by touch instead of clipping when it can't */
+.glance { overflow-y: auto !important; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: none; }
+.glance::-webkit-scrollbar { display: none; }
+.glance > * { flex-shrink: 0; }
+.glance > .gl-days { min-height: clamp(120px, 22vh, 320px); }
+#glance .brief-glance { margin: 0; }
+#glance .brief-glance .brief-it .bt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-saint-sum { -webkit-line-clamp: 2; }
+@media (orientation: landscape) and (min-width: 769px) { .gl-saint-sum { -webkit-line-clamp: 1; } .gl-saint-b { flex-direction: row; align-items: center; gap: 12px; } .gl-saint-b > .gl-saint-sum { flex: 1; min-width: 0; } .gl-saint-act { flex-shrink: 0; } .gl-saint.life .gl-saint-b { flex-direction: column; align-items: stretch; } }
+@media (orientation: landscape) and (min-width: 769px) and (max-height: 1100px) {
+  .glance { gap: 10px !important; padding-top: 18px !important; padding-bottom: 14px !important; }
+  #glance .brief-glance { padding: 7px 14px; } #glance .brief-glance .brief-h { margin-bottom: 2px; } #glance .brief-glance .brief-it { padding: 2px 0; } #glance .brief-more { margin-top: 1px; }
+  .gl-day { padding: 9px 11px 7px; gap: 5px; }
+  .gl-saint-b { padding: 0 14px 8px; }
+  .gl-fam { gap: 6px !important; }
+}
