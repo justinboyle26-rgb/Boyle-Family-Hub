@@ -70,7 +70,6 @@ The hub has no build step. `index.html` holds only the page markup and loads eve
 - `js/groceries-meals.js`: groceries, meal plan and freezer meals.
 - `js/smart.js`: smart hub (brief, auto-roll, kid mode, rotation, dinner ideas, learned groceries, before-you-leave).
 - `js/push.js`: phone reminders opt-in (Settings → Phone reminders); `.github/push-reminders.mjs` sends them every 10 minutes from the Google Calendar workflow.
-- `js/flyer.js`: 📷 Flyer button (Calendar and Tasks) queues a flyer photo at `flyers/queue/`; `.github/flyer-events.mjs` (workflow `flyers.yml`, every 5 min, needs the `ANTHROPIC_API_KEY` secret) reads it with Claude, writes `flyers/jobs/` for review, and deletes the photo.
 - `js/boot.js`: boot and service worker registration.
 - `sw.js`: offline service worker. If you add a JS or CSS file, add it to `PRECACHE` there and add its tag to `index.html`.
 
