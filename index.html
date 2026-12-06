@@ -1752,7 +1752,12 @@ function openList(listId){
 // ══════════════════════════════════════
 // GOOGLE CALENDAR — FETCH EVENTS
 // ══════════════════════════════════════
+// Synced events (from the GitHub Action) live in Firebase gcal/events and take over from the old API-key fetch.
+function gcalC(e){const m=e&&e.member&&findMember(e.member);return m&&m.color||'#0f9d58';}
+function gcalWho(e){const m=e&&e.member&&findMember(e.member);return m?m.name:(e&&e.cal&&e.cal.length<24?e.cal:'Google');}
+function gcalLabel(e){const b=e.time?formatTime(e.time)+(e.end?' – '+formatTime(e.end):''):e.end?'Until '+formatTime(e.end):'All day';return b+(e.days>1?` · day ${e.day} of ${e.days}`:'');}
 async function fetchGoogleCalendarEvents(){
+  if(state.gcalSynced){toast('Google Calendar syncs on its own every 10 minutes','info');return;}
   if(!state.gcalKey||!state.gcalId)return;
   try{
     const now=new Date();
@@ -1809,9 +1814,9 @@ function renderTasksView(){
 }
 function evTodayHtml(mid){
   const ds=todayStr();let ev=glanceItemsFor(ds,'event');
-  if(mid&&mid!=='family')ev=ev.filter(it=>!it.gcal&&String(it.member)===String(mid));
+  if(mid&&mid!=='family')ev=ev.filter(it=>String(it.member)===String(mid));
   if(!ev.length)return'';
-  return`<div class="ev-today"><div class="ev-h">📅 Today’s events</div>${ev.map(it=>{const m=it.gcal?null:findMember(it.member);const c=it.gcal?'#0f9d58':(m?m.color:'#2E7D5B');return`<div class="ev-row" style="--evc:${c}" ${it.id?`onclick="editTask('${it.id}')"`:''}><span class="t">${it.label||evRange(it.time,it.dur)}</span><span class="n">${it.recur?'↻ ':''}${escHtml(it.title)}</span><span class="w" style="color:${c}">${it.gcal?'Google':escHtml(m?m.name:'Family')}</span></div>`;}).join('')}</div>`;
+  return`<div class="ev-today"><div class="ev-h">📅 Today’s events</div>${ev.map(it=>{const m=findMember(it.member);const c=it.gcal?gcalC(it):(m?m.color:'#2E7D5B');return`<div class="ev-row" style="--evc:${c}" ${it.id?`onclick="editTask('${it.id}')"`:''}><span class="t">${it.label||evRange(it.time,it.dur)}</span><span class="n">${it.recur?'↻ ':''}${escHtml(it.title)}</span><span class="w" style="color:${c}">${it.gcal?gcalWho(it):escHtml(m?m.name:'Family')}</span></div>`;}).join('')}</div>`;
 }
 function renderTaskItem(t,today){
   const member=findMember(t.member);const color=member?member.color:'var(--accent)';
@@ -2291,7 +2296,7 @@ function renderOverview(){
   for(let i=1;i<=7;i++){const d=new Date();d.setDate(d.getDate()+i);const ds=nlDateStr(d);glanceItemsFor(ds,'event').forEach(it=>up.push(Object.assign({ds,d},it)));}
   html+=`<div class="ov-section"><div class="ov-section-h"><h2>Coming up this week</h2><button class="btn btn-ghost btn-sm" onclick="navTo('calendar')">Open calendar →</button></div>`;
   if(!up.length)html+=`<div class="ov-empty">Nothing scheduled in the next 7 days.</div>`;
-  else html+=`<div class="ov-up">${up.slice(0,10).map(it=>{const m=it.gcal?null:findMember(it.member);const c=it.gcal?'#0f9d58':(m?m.color:'#4C8C9E');return`<div class="ov-up-item"><div class="d">${it.d.toLocaleDateString('en-US',{weekday:'short',day:'numeric'}).toUpperCase()}${it.time?' · '+formatTime(it.time):''}</div><div class="t">${it.recur?'↻ ':''}${escHtml(it.title)}</div><div class="w" style="color:${c}">${it.gcal?'Google':(m?escHtml(m.name):'Family')}</div></div>`;}).join('')}</div>`;
+  else html+=`<div class="ov-up">${up.slice(0,10).map(it=>{const m=findMember(it.member);const c=it.gcal?gcalC(it):(m?m.color:'#4C8C9E');return`<div class="ov-up-item"><div class="d">${it.d.toLocaleDateString('en-US',{weekday:'short',day:'numeric'}).toUpperCase()}${it.time?' · '+formatTime(it.time):''}</div><div class="t">${it.recur?'↻ ':''}${escHtml(it.title)}</div><div class="w" style="color:${c}">${it.gcal?gcalWho(it):(m?escHtml(m.name):'Family')}</div></div>`;}).join('')}</div>`;
   html+='</div>';
   document.getElementById('main-content').innerHTML=html;
 }
@@ -2330,8 +2335,8 @@ function renderCalendar(_fromFit){
   state.calSelectedDate=selDate;
   const cap=state.calCap||3; // items that fit in one day cell (set by calFitRows)
   const m2=state.currentMember!=='family'?findMember(state.currentMember):null;
-  const gcalChip=state.gcalKey
-    ?`<span class="cal-sync-chip" title="Google Calendar linked"><span class="d"></span>${state.gcalEvents.length} Google events</span><button class="icon-btn" onclick="fetchGoogleCalendarEvents()" title="Sync Google Calendar" aria-label="Sync Google Calendar">🔄</button>`
+  const gcalChip=(state.gcalKey||state.gcalSynced)
+    ?`<span class="cal-sync-chip" title="Google Calendar linked"><span class="d"></span>${state.gcalSynced?'Google synced':state.gcalEvents.length+' Google events'}</span><button class="icon-btn" onclick="fetchGoogleCalendarEvents()" title="Sync Google Calendar" aria-label="Sync Google Calendar">🔄</button>`
     :`<a class="cal-sync-chip cal-link" href="#" onclick="navTo('settings');return false">🔗 Link Google Calendar</a>`;
   const ck=normCalKind(state.calKind);
   {const cs=document.getElementById('cal-switch');if(cs){cs.hidden=false;cs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===ck));}}
@@ -2351,9 +2356,9 @@ function renderCalendar(_fromFit){
     ft.sort((a,b)=>(evSpan(b)-evSpan(a))||(a.dueTime||'99').localeCompare(b.dueTime||'99'));
     let recurOccs=recurBase.filter(t=>{if(isEvent(t)){const s=evStartFor(t,ds);return!!s&&s!==t.dueDate;}return occursOnDate(t,ds);});
     if(m2)recurOccs=recurOccs.filter(t=>String(t.member)===String(m2.id));
-    const gcalEvs=(ck==='todos')?[]:state.gcalEvents.filter(e=>e.date===ds);
+    const gcalEvs=(ck==='todos')?[]:state.gcalEvents.filter(e=>e.date===ds&&(!m2||String(e.member)===String(m2.id)));
     const items=[];
-    gcalEvs.forEach(e=>items.push(`<div class="cal-task-dot gcal-event" style="background:rgba(15,157,88,.12)" title="${escHtml(e.title)}" onclick="event.stopPropagation();calDayClick('${ds}')"><span class="dot" style="background:#0f9d58"></span><span class="lbl">${escHtml(e.title)}</span></div>`));
+    gcalEvs.forEach(e=>items.push(`<div class="cal-task-dot gcal-event" style="background:${hexA(gcalC(e),'1f')}" title="${escHtml(e.title)}${e.days!=null?' · '+gcalLabel(e):''}" onclick="event.stopPropagation();calDayClick('${ds}')"><span class="dot" style="background:${gcalC(e)}"></span><span class="lbl">${escHtml(e.title)}</span></div>`));
     const calItem=(t,c,rec)=>{const ev=isEvent(t);const sp=ev?evSpan(t):0;const st=ev?evStartFor(t,ds):null;const tm=ev&&!evAllDay(t)&&st===ds?`<span class="tm">${formatTime(t.dueTime).replace(/:00| /g,'').toLowerCase()}</span>`:(sp&&st!==ds?'<span class="tm">→</span>':'');return`<div class="cal-task-dot${rec?' recur-occ':''} ${ev?'is-event':'is-todo'}${sp?' multi':''}" style="background:${hexA(c,ev?'2a':(rec?'14':'1f'))};--evc:${c}" title="${rec?'Recurring: ':''}${escHtml(t.title)}${ev?' · '+evLabel(t,ds):''}" onclick="calTaskClick(event,'${t.id}')">${ev?'':`<span class="dot" style="background:${c}"></span>`}<span class="lbl"${ev?'':` data-ic="${kindIcon(t)}"`}>${tm}${rec?'↻ ':''}${escHtml(t.title)}</span></div>`;};
     ft.forEach(t=>{const tm=findMember(t.member);items.push(calItem(t,tm?tm.color:'#2E7D5B',false));});
     recurOccs.forEach(t=>{const tm=findMember(t.member);items.push(calItem(t,tm?tm.color:'#4C8C9E',true));});
@@ -2388,7 +2393,7 @@ function calDailyItems(ds){
   if(m2)tasks=tasks.filter(t=>String(t.member)===String(m2.id));
   let recur=state.tasks.filter(t=>t.recurrence&&t.dueDate&&!t.completed&&calShow(t)&&(isEvent(t)?(()=>{const s=evStartFor(t,ds);return!!s&&s!==t.dueDate;})():occursOnDate(t,ds)));
   if(m2)recur=recur.filter(t=>String(t.member)===String(m2.id));
-  const gcal=(normCalKind(state.calKind)==='todos')?[]:state.gcalEvents.filter(e=>e.date===ds);
+  const gcal=(normCalKind(state.calKind)==='todos')?[]:state.gcalEvents.filter(e=>e.date===ds&&(!m2||String(e.member)===String(m2.id)));
   return{tasks,recur,gcal};
 }
 function renderDailyBreakout(ds){
@@ -2399,7 +2404,7 @@ function renderDailyBreakout(ds){
   const prioMap={high:'🔴 High',medium:'🟡 Med',low:'🟢 Low'};
   const statusMap={inprogress:'🔵 In Progress',complete:'✅ Complete'};
   const rows=[];
-  gcal.forEach(e=>rows.push({sort:(e.time||'zz')+'_g',html:`<div class="brk-item brk-gcal"><span class="brk-dot" style="background:#0f9d58"></span><div class="brk-body"><div class="brk-title">${escHtml(e.title)}</div><div class="brk-meta"><span class="brk-tag" style="background:rgba(15,157,88,.14);color:#0f9d58">📅 Google Cal</span><span class="brk-time">${e.time?'🕑 '+e.time:'All day'}</span></div></div></div>`}));
+  gcal.forEach(e=>rows.push({sort:(e.time||'zz')+'_g',html:`<div class="brk-item brk-gcal"><span class="brk-dot" style="background:${gcalC(e)}"></span><div class="brk-body"><div class="brk-title">${escHtml(e.title)}</div><div class="brk-meta"><span class="brk-tag" style="background:rgba(15,157,88,.14);color:#0f9d58">📅 ${escHtml(gcalWho(e))}</span><span class="brk-time">🕑 ${e.days!=null?gcalLabel(e):(e.time?formatTime(e.time):'All day')}</span>${e.loc?`<span class="brk-time">📍 ${escHtml(e.loc)}</span>`:''}</div></div></div>`}));
   const evRow=(t,rec)=>{const tm=findMember(t.member);const c=tm&&tm.color?tm.color:'#2E7D5B';return{sort:(evTimesOn(t,ds).time||'00')+'_e',html:`<div class="brk-item brk-event${rec?' brk-recur':''}" onclick="editTask('${t.id}')"><span class="brk-dot" style="background:${c};border-radius:3px;height:100%;min-height:26px;width:5px"></span><div class="brk-body"><div class="brk-title">${rec?'↻ ':''}${escHtml(t.title)}</div><div class="brk-meta"><span class="brk-tag" style="background:rgba(15,157,88,.14);color:#0B7A45">📅 Event</span>${tm?`<span class="brk-tag">${escHtml(tm.name)}</span>`:''}<span class="brk-time">🕑 ${evLabel(t,ds)}</span>${evSpan(t)?`<span class="brk-time">📆 ${evShortDate(evStartFor(t,ds)||t.dueDate)} – ${evShortDate(addDays(evStartFor(t,ds)||t.dueDate,evSpan(t)))}</span>`:''}</div></div></div>`};};
   tasks.filter(isEvent).forEach(t=>rows.push(evRow(t,false)));
   recur.filter(isEvent).forEach(t=>rows.push(evRow(t,true)));
@@ -2947,14 +2952,14 @@ function renderSettings(){
     <button class="btn btn-primary btn-sm" onclick="saveGeminiKey()">Save key</button>
   </div>
   <div class="settings-section"><h4>📅 Google Calendar</h4>
-    <div class="settings-row"><div><div class="settings-row-label">Pull events into the hub</div><div class="settings-row-sub">The hub can show events from a public Google Calendar. It does not add or change events in Google.</div></div></div>
-    <div class="form-group"><label>API Key</label><input type="text" id="s-gcal-key" value="${escHtml(state.gcalKey)}" placeholder="AIza..."></div>
+    <div class="settings-row"><div><div class="settings-row-label">Two-way sync</div><div class="settings-row-sub">Every 10 minutes the hub pulls in each calendar below in that person's color. Hub events go to the calendar marked "Send hub events here" (a person's own one first, otherwise the Everyone one). Share each calendar with ${state.gcalStatus&&state.gcalStatus.sa?`<b style="user-select:all">${escHtml(state.gcalStatus.sa)}</b>`:'the sync account'} and pick "Make changes to events".</div></div></div>
+    ${gcalStatusHtml()}
+    <div class="gcal-cals">${(state.gcalCals&&state.gcalCals.length?state.gcalCals:[{id:state.gcalId||'',member:'family',push:false}]).map(gcalCalRow).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="gcalAddRow()">+ Add calendar</button><button class="btn btn-primary btn-sm" onclick="saveGcalCals()">Save calendars</button></div>
+    <details style="margin-top:12px"><summary style="font-size:.8rem;color:var(--text3);cursor:pointer">Old read-only setup (API key)</summary>
+    <div class="form-group" style="margin-top:8px"><label>API Key</label><input type="text" id="s-gcal-key" value="${escHtml(state.gcalKey)}" placeholder="AIza..."></div>
     <div class="form-group"><label>Calendar ID</label><input type="text" id="s-gcal-id" value="${escHtml(state.gcalId)}" placeholder="family@group.calendar.google.com"></div>
-    <div style="display:flex;gap:8px">
-      <button class="btn btn-primary btn-sm" onclick="saveGcal()">Save</button>
-      ${state.gcalKey?`<button class="btn btn-ghost btn-sm" onclick="fetchGoogleCalendarEvents()">🔄 Sync Events Now</button>`:''}
-    </div>
-    ${state.gcalKey?`<div style="margin-top:8px;font-size:.78rem;color:var(--text3)">${state.gcalEvents.length} events currently loaded from Google Calendar</div>`:''}
+    <button class="btn btn-ghost btn-sm" onclick="saveGcal()">Save</button></details>
   </div>
   <div class="settings-section"><h4>👨‍👩‍👧‍👦 Family Members</h4>
     ${state.members.map((m,i)=>`<div class="settings-row"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:50%;background:${m.color}22;color:${m.color};display:flex;align-items:center;justify-content:center;overflow:hidden">${memberAvatarHtml(m,32)}</span><div><div class="settings-row-label">${escHtml(m.name)}</div><div class="settings-row-sub">${state.tasks.filter(t=>String(t.member)===String(m.id)&&!t.completed).length} active tasks</div></div></div><div style="display:flex;gap:7px"><button class="btn btn-ghost btn-sm" onclick="openEditMember(${i})">Edit</button><button class="btn btn-ghost btn-sm" style="color:var(--accent2)" onclick="removeMemberSetting(${i})">Remove</button></div></div>`).join('')}
@@ -2965,6 +2970,10 @@ function renderSettings(){
     <div class="settings-row"><div><div class="settings-row-label">Reset Local Cache</div><div class="settings-row-sub">Forces fresh pull from Firebase (your data is safe in the cloud)</div></div><button class="btn btn-sm" style="background:var(--accent2);color:#fff" onclick="resetAll()">Reset</button></div>
   </div>`;
 }
+function gcalStatusHtml(){const st=state.gcalStatus;if(!st)return`<div style="font-size:.78rem;color:var(--text3);margin:6px 0">Sync hasn't run yet.${state.gcalEvents.length?` ${state.gcalEvents.length} events loaded the old way.`:''}</div>`;return`<div style="font-size:.78rem;margin:6px 0;color:${st.ok?'var(--text3)':'var(--accent2)'}">${st.ok?'✓':'⚠️'} Last sync ${st.at?timeAgo(new Date(st.at)):'never'}${st.events!=null?` · ${st.events} event-days`:''}${(st.errors||[]).map(e=>`<div>• ${escHtml(e)}</div>`).join('')}</div>`;}
+function gcalCalRow(c){const opts=[`<option value="family"${!c.member||c.member==='family'?' selected':''}>👥 Everyone</option>`].concat(state.members.map(m=>`<option value="${m.id}"${String(c.member)===String(m.id)?' selected':''}>${escHtml(m.name)}</option>`)).join('');return`<div class="gcal-cal" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0"><input type="text" class="gc-id" value="${escHtml(c.id||'')}" placeholder="Calendar ID or Gmail address" style="flex:1 1 220px;min-width:0;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;font-size:.85rem"><select class="gc-m" style="padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font:inherit;font-size:.85rem">${opts}</select><label style="font-size:.8rem;display:flex;gap:4px;align-items:center"><input type="checkbox" class="gc-p"${c.push?' checked':''}> Send hub events here</label><button class="icon-btn" onclick="this.closest('.gcal-cal').remove()" aria-label="Remove calendar">✕</button></div>`;}
+function gcalAddRow(){const w=document.querySelector('.gcal-cals');if(w)w.insertAdjacentHTML('beforeend',gcalCalRow({id:'',member:'family',push:false}));}
+function saveGcalCals(){if(!requireAuth())return;const db=getDb();if(!db)return;const cals=[...document.querySelectorAll('.gcal-cal')].map(r=>({id:r.querySelector('.gc-id').value.trim(),member:r.querySelector('.gc-m').value,push:r.querySelector('.gc-p').checked})).filter(c=>c.id);db.ref('gcal/calendars').set(cals).then(()=>toast('Calendars saved. They sync within 10 minutes.','success')).catch(e=>{console.error(e);toast('Failed to save','error');});}
 function saveGcal(){state.gcalKey=document.getElementById('s-gcal-key').value.trim();state.gcalId=document.getElementById('s-gcal-id').value.trim();saveConfigToFirebase();toast('Saved','success');if(state.gcalKey&&state.gcalId)fetchGoogleCalendarEvents();}
 function saveGeminiKey(){state.geminiKey=(document.getElementById('s-gemini-key')||{}).value||'';state.geminiKey=String(state.geminiKey).trim();saveConfigToFirebase();toast(state.geminiKey?'Fridge photo key saved':'Fridge photo key cleared','success');}
 function addMemberSetting(){const name=document.getElementById('settings-new-member').value.trim();if(!name||state.members.length>=9)return;state.members.push({name,color:COLORS[state.members.length%COLORS.length],id:genId(),avatar:null});saveConfigToFirebase();renderSidebar();renderSettings();toast(`${name} added!`,'success');}
@@ -3010,6 +3019,7 @@ function startFirebaseListener(){
   db.ref('workout/sessions').on('value',snap=>{const d=snap.val();state.sessions=d?Object.values(d):[];updateCounts();if(state.mainView==='workout'&&!amrap)renderWorkout();else if(state.mainView==='overview'||state.mainView==='calendar'||(state.mainView==='tasks'&&state.currentView==='myday'))renderView();if(typeof glanceOpen==='function'&&glanceOpen())renderGlance();const kid=document.getElementById('kid-overlay');if(kid&&kid.classList.contains('open')&&typeof renderKidMode==='function')renderKidMode();},e=>console.error('sessions',e));
   db.ref('meals').on('value',snap=>{const d=snap.val()||{};state.meals={plan:d.plan||{},library:d.library||{},freezer:d.freezer||{}};state.mealsReady=true;if(glanceOpen())renderGlance();if(state.mainView==='meals'&&!document.getElementById('meal-modal'))renderMeals();dinnerShopTick();},e=>console.error('meals',e));
   db.ref('groceries').on('value',snap=>{const d=snap.val()||{};state.groc={items:d.items||{}};state.grocReady=true;if(state.mainView==='groceries'&&!document.getElementById('groc-modal'))renderGroceries();if(document.getElementById('groc-modal'))renderGrocPicker();if(glanceOpen())renderGlance();if(state.mainView==='overview')renderOverview();if(storeOpen())renderStoreMode();dinnerShopTick();},e=>console.error('groceries',e));
+  db.ref('gcal').on('value',snap=>{const d=snap.val()||{};state.gcalCals=Object.values(d.calendars||{}).filter(c=>c&&c.id);state.gcalStatus=d.status||null;state.gcalSynced=!!(d.events||d.status&&d.status.events!=null);if(state.gcalSynced)state.gcalEvents=Object.values(d.events||{});if(state.mainView==='calendar')renderCalendar();else if(state.mainView==='overview'||state.mainView==='tasks')renderView();if(state.mainView==='settings'&&!document.activeElement?.closest?.('.gcal-cals'))renderSettings();if(glanceOpen())renderGlance();},e=>console.error('gcal',e));
   db.ref('workout/meta').on('value',snap=>{state.workoutMeta=snap.val()||{};if(state.mainView==='workout'&&!amrap)renderWorkout();},e=>console.error('wmeta',e));
 }
 function setSyncStatus(s){const dot=document.getElementById('sync-dot'),txt=document.getElementById('sync-text');if(!dot)return;dot.className='sync-dot'+(s==='syncing'?' syncing':s==='error'?' error':'');txt.textContent=s==='syncing'?'Syncing…':s==='error'?'Sync error':state.lastSync?'Synced '+timeAgo(state.lastSync):'Connected';}
@@ -3695,15 +3705,15 @@ function glanceItemsFor(ds,kind){
   const mk=(t,rec)=>{if(isEvent(t)){const x=evTimesOn(t,ds);return{id:t.id,time:x.time,until:x.until,label:evLabel(t,ds),title:t.title,member:t.member,recur:rec,multi:evSpan(t)>0};}return{id:t.id,time:t.dueTime||'',dur:t.duration||'',title:t.title,member:t.member,recur:rec};};
   const tasks=state.tasks.filter(t=>String(t.member)!=='groceries'&&ok(t)&&(isEvent(t)?evStartFor(t,ds)===t.dueDate:(t.dueDate===ds&&!t.completed))).map(t=>mk(t,false));
   const recur=state.tasks.filter(t=>t.recurrence&&t.dueDate&&!t.completed&&ok(t)&&(isEvent(t)?(()=>{const s=evStartFor(t,ds);return!!s&&s!==t.dueDate;})():occursOnDate(t,ds))).map(t=>mk(t,true));
-  const gcal=(kind&&kind!=='event'&&kind!=='activity')?[]:(state.gcalEvents||[]).filter(e=>e.date===ds).map(e=>({time:e.time||'',title:e.title,gcal:true}));
+  const gcal=(kind&&kind!=='event'&&kind!=='activity')?[]:(state.gcalEvents||[]).filter(e=>e.date===ds).map(e=>({time:e.time||'',until:e.allDay?'':(e.end||(e.days>1||e.time?'23:59':'')),label:e.days!=null?gcalLabel(e):'',title:e.title,gcal:true,member:e.member,cal:e.cal}));
   const items=gcal.concat(tasks,recur);
   if((!kind||kind==='todo')&&ds===todayStr())wkOpenOn(ds).forEach(m=>items.push({id:'wk-'+wkWhoOf(m),time:'',title:'Street Parking',member:m.id,recur:false,workout:true}));
   return items.sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
 }
 function glanceRowHtml(it){
-  const m=it.gcal?null:findMember(it.member);
-  const c=it.gcal?'#0f9d58':(m?m.color:'#4C8C9E');
-  const who=it.gcal?'Google':(m?m.name:'Family');
+  const m=findMember(it.member);
+  const c=it.gcal?gcalC(it):(m?m.color:'#4C8C9E');
+  const who=it.gcal?gcalWho(it):(m?m.name:'Family');
   return`<div class="gl-row"><span class="t">${it.time?formatTime(it.time):'Any time'}</span><span class="bar" style="background:${c}"></span><span class="ttl">${it.recur?'↻ ':''}${escHtml(it.title)}</span><span class="who" style="color:${c}">${escHtml(who)}</span></div>`;
 }
 function glanceListHtml(items,empty){
@@ -3760,8 +3770,8 @@ function wxReport(ds){
 }
 function glDur(min){if(min<1)return'now';if(min<60)return`in ${min} min`;const h=Math.floor(min/60),m=min%60;return`in ${h}h${m?` ${m}m`:''}`;}
 function glItemHtml(it){
-  const m=it.gcal?null:findMember(it.member);const c=it.gcal?'#0f9d58':(m?m.color:'#4C8C9E');
-  const who=it.gcal?'Google':(m?m.name:'Family');
+  const m=findMember(it.member);const c=it.gcal?gcalC(it):(m?m.color:'#4C8C9E');
+  const who=it.gcal?gcalWho(it):(m?m.name:'Family');
   return`<div class="gl-it"><span class="bar" style="background:${c}"></span><div class="tx"><div class="ttl">${it.recur?'↻ ':''}${escHtml(it.title)}</div><div class="sub">${it.label?it.label+' · ':(it.time?formatTime(it.time)+' · ':'')}<span style="color:${c}">${escHtml(who)}</span></div></div></div>`;
 }
 function glanceTellDraft(){const inp=document.getElementById('gl-tell');if(inp)window._glTellDraft=inp.value;return window._glTellDraft||'';}
@@ -3921,7 +3931,7 @@ function deleteSavedMeal(k){if(!confirm('Remove this saved meal?'))return;const 
 // ══════════════════════════════════════
 // AUTO-UPDATE: a wall screen picks up new versions on its own
 // ══════════════════════════════════════
-const HUB_BUILD='2026-11-03-hubauto';
+const HUB_BUILD='2026-12-06-gcalsync';
 var _updT=null;
 async function checkForUpdate(){
   try{
