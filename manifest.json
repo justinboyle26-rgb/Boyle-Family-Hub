@@ -1,0 +1,16 @@
+{
+  "name": "Boyle Family Hub",
+  "short_name": "Family Hub",
+  "description": "The Boyle family's tasks, calendar, meals and groceries.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#DFE6E0",
+  "theme_color": "#2E7D5B",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

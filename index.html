@@ -6,7 +6,13 @@
 <title>Boyle Family Hub — To-Do</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="shortcut icon" type="image/png" href="favicon.png">
-<link rel="apple-touch-icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2E7D5B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Family Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
@@ -2994,12 +3000,15 @@ function saveConfigToFirebase(){
   persistLocalConfig();
   db.ref('config').set({members:state.members.map(m=>({id:m.id,name:m.name,color:m.color,avatar:m.avatar||null,links:m.links||[]})),lists:state.lists,gcalKey:state.gcalKey,gcalId:state.gcalId,geminiKey:state.geminiKey||'',theme:state.theme,familyLinks:state.familyLinks||[],weatherLoc:state.weatherLoc||null}).catch(e=>console.error('Config sync:',e));
 }
+// Offline: replay the last-known copy of a path right away (so Glance has data with no Wi-Fi), then listen live and keep the copy fresh.
+var _offReplay=false;
+function offOn(db,p,h,err){const k='familyhub_off_'+p;try{const c=localStorage.getItem(k);if(c){_offReplay=true;try{h({val:()=>JSON.parse(c)});}finally{_offReplay=false;}}}catch(e){console.warn('offline cache',p,e);}db.ref(p).on('value',s=>{try{localStorage.setItem(k,JSON.stringify(s.val()));}catch(_){}h(s);},err);}
 function startFirebaseListener(){
   if(_fbListening)return;if(!currentUser())return;const db=getDb();if(!db)return;_fbListening=true;setSyncStatus('syncing');
-  db.ref('tasks').on('value',snap=>{
+  offOn(db,'tasks',snap=>{
     const data=snap.val();
     state.tasks=data?Object.values(data).map(t=>Object.assign({},t,{completed:t.completed===true||t.completed==='true',addedToCal:t.addedToCal===true||t.addedToCal==='true'})).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)):[];
-    updateCounts();renderView();renderSidebarLists();if(typeof glanceOpen==='function'&&glanceOpen())renderGlance();state.lastSync=new Date();setSyncStatus('ok');autoRollTick();if(document.getElementById('kid-overlay')&&document.getElementById('kid-overlay').classList.contains('open'))renderKidMode();
+    updateCounts();renderView();renderSidebarLists();if(typeof glanceOpen==='function'&&glanceOpen())renderGlance();if(!_offReplay){state.lastSync=new Date();setSyncStatus('ok');}autoRollTick();if(document.getElementById('kid-overlay')&&document.getElementById('kid-overlay').classList.contains('open'))renderKidMode();
   },err=>{console.error(err);setSyncStatus('error');});
   db.ref('config').on('value',snap=>{
     const data=snap.val();
@@ -3017,9 +3026,9 @@ function startFirebaseListener(){
   });
   db.ref('workout/weights').on('value',snap=>{const d=snap.val();state.weights=d?Object.values(d):[];if(state.mainView==='workout'&&!amrap)renderWorkout();},e=>console.error('weights',e));
   db.ref('workout/sessions').on('value',snap=>{const d=snap.val();state.sessions=d?Object.values(d):[];updateCounts();if(state.mainView==='workout'&&!amrap)renderWorkout();else if(state.mainView==='overview'||state.mainView==='calendar'||(state.mainView==='tasks'&&state.currentView==='myday'))renderView();if(typeof glanceOpen==='function'&&glanceOpen())renderGlance();const kid=document.getElementById('kid-overlay');if(kid&&kid.classList.contains('open')&&typeof renderKidMode==='function')renderKidMode();},e=>console.error('sessions',e));
-  db.ref('meals').on('value',snap=>{const d=snap.val()||{};state.meals={plan:d.plan||{},library:d.library||{},freezer:d.freezer||{}};state.mealsReady=true;if(glanceOpen())renderGlance();if(state.mainView==='meals'&&!document.getElementById('meal-modal'))renderMeals();dinnerShopTick();},e=>console.error('meals',e));
-  db.ref('groceries').on('value',snap=>{const d=snap.val()||{};state.groc={items:d.items||{}};state.grocReady=true;if(state.mainView==='groceries'&&!document.getElementById('groc-modal'))renderGroceries();if(document.getElementById('groc-modal'))renderGrocPicker();if(glanceOpen())renderGlance();if(state.mainView==='overview')renderOverview();if(storeOpen())renderStoreMode();dinnerShopTick();},e=>console.error('groceries',e));
-  db.ref('gcal').on('value',snap=>{const d=snap.val()||{};state.gcalCals=Object.values(d.calendars||{}).filter(c=>c&&c.id);state.gcalStatus=d.status||null;state.gcalSynced=!!(d.events||d.status&&d.status.events!=null);if(state.gcalSynced)state.gcalEvents=Object.values(d.events||{});if(state.mainView==='calendar')renderCalendar();else if(state.mainView==='overview'||state.mainView==='tasks')renderView();if(state.mainView==='settings'&&!document.activeElement?.closest?.('.gcal-cals'))renderSettings();if(glanceOpen())renderGlance();},e=>console.error('gcal',e));
+  offOn(db,'meals',snap=>{const d=snap.val()||{};state.meals={plan:d.plan||{},library:d.library||{},freezer:d.freezer||{}};state.mealsReady=true;if(glanceOpen())renderGlance();if(state.mainView==='meals'&&!document.getElementById('meal-modal'))renderMeals();dinnerShopTick();},e=>console.error('meals',e));
+  offOn(db,'groceries',snap=>{const d=snap.val()||{};state.groc={items:d.items||{}};state.grocReady=true;if(state.mainView==='groceries'&&!document.getElementById('groc-modal'))renderGroceries();if(document.getElementById('groc-modal'))renderGrocPicker();if(glanceOpen())renderGlance();if(state.mainView==='overview')renderOverview();if(storeOpen())renderStoreMode();dinnerShopTick();},e=>console.error('groceries',e));
+  offOn(db,'gcal',snap=>{const d=snap.val()||{};state.gcalCals=Object.values(d.calendars||{}).filter(c=>c&&c.id);state.gcalStatus=d.status||null;state.gcalSynced=!!(d.events||d.status&&d.status.events!=null);if(state.gcalSynced)state.gcalEvents=Object.values(d.events||{});if(state.mainView==='calendar')renderCalendar();else if(state.mainView==='overview'||state.mainView==='tasks')renderView();if(state.mainView==='settings'&&!document.activeElement?.closest?.('.gcal-cals'))renderSettings();if(glanceOpen())renderGlance();},e=>console.error('gcal',e));
   db.ref('workout/meta').on('value',snap=>{state.workoutMeta=snap.val()||{};if(state.mainView==='workout'&&!amrap)renderWorkout();},e=>console.error('wmeta',e));
 }
 function setSyncStatus(s){const dot=document.getElementById('sync-dot'),txt=document.getElementById('sync-text');if(!dot)return;dot.className='sync-dot'+(s==='syncing'?' syncing':s==='error'?' error':'');txt.textContent=s==='syncing'?'Syncing…':s==='error'?'Sync error':state.lastSync?'Synced '+timeAgo(state.lastSync):'Connected';}
@@ -3731,13 +3740,13 @@ async function fetchWeather(){
     const u=`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset,uv_index_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=14`;
     const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();
     const days={};(d.daily&&d.daily.time||[]).forEach((t,i)=>{days[t]={code:d.daily.weather_code[i],hi:Math.round(d.daily.temperature_2m_max[i]),lo:Math.round(d.daily.temperature_2m_min[i]),rain:d.daily.precipitation_probability_max?d.daily.precipitation_probability_max[i]:null,wind:d.daily.wind_speed_10m_max?Math.round(d.daily.wind_speed_10m_max[i]):null,sunrise:d.daily.sunrise?d.daily.sunrise[i]:null,sunset:d.daily.sunset?d.daily.sunset[i]:null,uv:d.daily.uv_index_max?Math.round(d.daily.uv_index_max[i]):null};});
-    state.weather={now:d.current?{temp:Math.round(d.current.temperature_2m),code:d.current.weather_code}:null,days,at:Date.now()};
+    state.weather={now:d.current?{temp:Math.round(d.current.temperature_2m),code:d.current.weather_code}:null,days,at:Date.now()};try{localStorage.setItem('familyhub_off_weather',JSON.stringify(state.weather));}catch(_){}
     if(glanceOpen())renderGlance();
     if(state.mainView==='calendar')renderCalendar();
     state.weatherErr=false;
   }catch(e){console.error('weather',e);state.weatherErr=true;clearTimeout(window._wxRetry);window._wxRetry=setTimeout(fetchWeather,5*60000);if(glanceOpen())renderGlance();}
 }
-function weatherTick(){clearInterval(_wxT);if(state.weatherLoc&&state.weatherLoc.lat!=null){fetchWeather();_wxT=setInterval(fetchWeather,30*60000);}else state.weather=null;}
+function weatherTick(){clearInterval(_wxT);if(state.weatherLoc&&state.weatherLoc.lat!=null){if(!state.weather){try{const w=JSON.parse(localStorage.getItem('familyhub_off_weather')||'null');if(w&&Date.now()-w.at<36e5*48)state.weather=w;}catch(_){}}fetchWeather();_wxT=setInterval(fetchWeather,30*60000);}else state.weather=null;}
 async function saveWeatherLoc(){
   const q=(document.getElementById('s-wx-city')||{}).value||'';if(!q.trim()){toast('Type a city or ZIP code','error');return;}
   try{
@@ -3931,7 +3940,7 @@ function deleteSavedMeal(k){if(!confirm('Remove this saved meal?'))return;const 
 // ══════════════════════════════════════
 // AUTO-UPDATE: a wall screen picks up new versions on its own
 // ══════════════════════════════════════
-const HUB_BUILD='2026-12-06-gcalsync';
+const HUB_BUILD='2026-12-06-offline';
 var _updT=null;
 async function checkForUpdate(){
   try{
@@ -4320,7 +4329,7 @@ function renderMeals(){
 const ROLL_DAYS=14; // school/chores up to this many days late roll to today; older ones wait for review
 function staleTodos(){const today=todayStr(),cut=addDays(today,-ROLL_DAYS);return state.tasks.filter(t=>!t.completed&&!isEvent(t)&&String(t.member)!=='groceries'&&t.dueDate&&t.dueDate<cut);}
 var _rolledDay='';
-function autoRollTick(){
+function autoRollTick(){if(_offReplay)return;
   const today=todayStr();if(_rolledDay===today||!state.tasks.length)return;const db=getDb();if(!db)return;_rolledDay=today;
   const cut=addDays(today,-ROLL_DAYS);const up={};let n=0;
   state.tasks.forEach(t=>{if(t.completed||!t.dueDate||t.dueDate>=today||t.dueDate<cut)return;const k=taskKind(t);if(k!=='school'&&k!=='chore')return;
@@ -4468,7 +4477,7 @@ function shopNextDinners(manual){
   toast(`🛒 ${list.length} added for the next two dinners`,'success');
   grocRefresh();
 }
-function dinnerShopTick(){
+function dinnerShopTick(){if(_offReplay)return;
   if(new Date().getHours()<17)return;
   if(!state.mealsReady||!state.grocReady)return;
   const today=todayStr();
@@ -4562,7 +4571,8 @@ function startHubAfterAuth(){
   const haveLocal=!!(saved&&state.members&&state.members.length);
   const db=getDb();
   if(!db){ if(haveLocal)startApp(); else showSetupScreen(); return; }
-  return db.ref('config').once('value').then(snap=>{
+  const cfgP=db.ref('config').once('value');
+  return (haveLocal?Promise.race([cfgP,new Promise((_,rej)=>setTimeout(()=>rej({code:'offline-timeout'}),5000))]):cfgP).then(snap=>{
     const data=snap.val();
     if(data&&data.members&&data.members.length){
       state.members=data.members;
@@ -4616,6 +4626,7 @@ function _boot(){
     auth.onAuthStateChanged(onAuthChanged);
   });
 }
+if('serviceWorker' in navigator&&window.isSecureContext)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{scope:'./',updateViaCache:'none'}).catch(e=>console.warn('sw',e)));
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_boot);
 else setTimeout(_boot,0);
 </script>
