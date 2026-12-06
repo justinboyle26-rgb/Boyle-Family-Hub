@@ -59,7 +59,8 @@ function toGoogle(t, tz) {
     let eday = ed; if (eday === sd && et <= t.dueTime) { eday = et < t.dueTime ? dayAdd(sd, 1) : sd; if (et === t.dueTime) et = addMin(t.dueTime, 60); }
     ev.start = { dateTime: `${sd}T${t.dueTime}:00`, timeZone: tz }; ev.end = { dateTime: `${eday}T${et}:00`, timeZone: tz };
   }
-  if (t.recurrence && RRULE[t.recurrence]) ev.recurrence = [RRULE[t.recurrence]];
+  // A finished recurring task has already spawned its next copy in the hub, so only the live copy repeats.
+  if (t.recurrence && RRULE[t.recurrence] && !t.completed) ev.recurrence = [RRULE[t.recurrence]];
   return ev;
 }
 
@@ -112,8 +113,14 @@ async function main() {
   const target = t => cals.find(c => c.push && String(c.member) === String(t.member)) || cals.find(c => c.push && (!c.member || c.member === 'family'));
   if (tasksRaw && cals.some(c => c.push)) {
     const cutoff = dayAdd(today, -PAST_DAYS);
+    // Identical hub events (same title, start and repeat) go to Google once, so copies can't stack up.
+    const seen = new Set(), dupes = new Set();
+    for (const t of Object.values(tasks).filter(t => t && t.id && t.dueDate && taskKind(t) === 'event').sort((a, b) => (a.completed ? 1 : 0) - (b.completed ? 1 : 0) || String(a.id).localeCompare(String(b.id)))) {
+      const k = [String(t.title || '').trim().toLowerCase(), t.dueDate, t.dueTime || '', t.completed ? '' : t.recurrence || ''].join('|');
+      if (seen.has(k)) dupes.add(String(t.id)); else seen.add(k);
+    }
     for (const t of Object.values(tasks)) {
-      if (!t || !t.id || !t.dueDate || String(t.member) === 'groceries' || taskKind(t) !== 'event') continue;
+      if (!t || !t.id || !t.dueDate || String(t.member) === 'groceries' || taskKind(t) !== 'event' || dupes.has(String(t.id))) continue;
       if (t.dueDate < cutoff && !t.recurrence && !pushed[t.id]) continue;
       const c = target(t); if (!c) continue;
       try {
@@ -130,7 +137,7 @@ async function main() {
     }
     // A hub event that was deleted (or turned into a to-do) comes off Google too.
     if (Object.keys(tasks).length) for (const [id, p] of Object.entries(pushed)) {
-      const t = tasks[id]; if (t && taskKind(t) === 'event') continue;
+      const t = tasks[id]; if (t && taskKind(t) === 'event' && !dupes.has(String(id))) continue;
       try { await api(`${CAL}/calendars/${encodeURIComponent(p.cal)}/events/${p.gid}`, { method: 'DELETE' }); } catch (e) { if (e.status !== 404 && e.status !== 410) { errors.push(`Removing ${id}: ${e.message}`); continue; } }
       await fb(`gcal/pushed/${id}`, 'DELETE'); pushedN++;
     }
