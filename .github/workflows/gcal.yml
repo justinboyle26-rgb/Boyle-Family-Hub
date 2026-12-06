@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/gcal-sync.mjs', '.github/workflows/gcal.yml']
 
 permissions:
   contents: read
