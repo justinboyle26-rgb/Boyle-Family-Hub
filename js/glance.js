@@ -86,7 +86,7 @@ function glanceItemsFor(ds,kind){
   const mk=(t,rec)=>{if(isEvent(t)){const x=evTimesOn(t,ds);return{id:t.id,time:x.time,until:x.until,label:evLabel(t,ds),title:t.title,member:t.member,recur:rec,multi:evSpan(t)>0};}return{id:t.id,time:t.dueTime||'',dur:t.duration||'',title:t.title,member:t.member,recur:rec};};
   const tasks=state.tasks.filter(t=>String(t.member)!=='groceries'&&ok(t)&&(isEvent(t)?evStartFor(t,ds)===t.dueDate:(t.dueDate===ds&&!t.completed))).map(t=>mk(t,false));
   const recur=state.tasks.filter(t=>t.recurrence&&t.dueDate&&!t.completed&&ok(t)&&(isEvent(t)?(()=>{const s=evStartFor(t,ds);return!!s&&s!==t.dueDate;})():occursOnDate(t,ds))).map(t=>mk(t,true));
-  const gcal=(kind&&kind!=='event'&&kind!=='activity')?[]:(state.gcalEvents||[]).filter(e=>e.date===ds).map(e=>({time:e.time||'',until:e.allDay?'':(e.end||(e.days>1||e.time?'23:59':'')),label:e.days!=null?gcalLabel(e):'',title:e.title,gcal:true,member:e.member,cal:e.cal}));
+  const gcal=(kind&&kind!=='event'&&kind!=='activity')?[]:calEventsOn(ds).map(e=>({time:e.time||'',until:e.allDay?'':(e.end||(e.days>1||e.time?'23:59':'')),label:e.days!=null?gcalLabel(e):'',title:e.title,gcal:true,church:e.church,member:e.member,cal:e.cal}));
   const items=gcal.concat(tasks,recur);
   if((!kind||kind==='todo')&&ds===todayStr())wkOpenOn(ds).forEach(m=>items.push({id:'wk-'+wkWhoOf(m),time:'',title:'Street Parking',member:m.id,recur:false,workout:true}));
   return items.sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));

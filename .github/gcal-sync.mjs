@@ -4,12 +4,14 @@
 // Only writes under gcal/ in Firebase. Never changes tasks/.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const { churchDays } = createRequire(import.meta.url)('../js/church.js'); // 2019 BCP feasts, same list the hub shows
 
 const SA = JSON.parse(process.env.GCAL_SA_KEY || '{}');
 const DB = (process.env.FIREBASE_DB_URL || '').replace(/\/$/, '');
 if (!SA.client_email || !SA.private_key || !DB) { console.log('GCAL_SA_KEY secret not set yet; nothing to do.'); process.exit(0); }
 
-const PAST_DAYS = 31, FUTURE_DAYS = 120, MAX_SPAN = 31;
+const PAST_DAYS = 31, FUTURE_DAYS = 120, MAX_SPAN = 31, CHURCH_DAYS = 400;
 const CAL = 'https://www.googleapis.com/calendar/v3';
 let TOKEN = '';
 
@@ -67,7 +69,7 @@ function toGoogle(t, tz) {
 async function main() {
   TOKEN = await getToken();
   const errors = [];
-  const [cfg, calsRaw, oldEvents, pushedRaw, tasksRaw] = await Promise.all([fb('config'), fb('gcal/calendars'), fb('gcal/events'), fb('gcal/pushed'), fb('tasks')]);
+  const [cfg, calsRaw, oldEvents, pushedRaw, tasksRaw, churchRaw] = await Promise.all([fb('config'), fb('gcal/calendars'), fb('gcal/events'), fb('gcal/pushed'), fb('tasks'), fb('gcal/church')]);
   let cals = Object.values(calsRaw || {}).filter(c => c && c.id);
   if (!cals.length && cfg && cfg.gcalId) cals = [{ id: cfg.gcalId, member: 'family', push: false }];
   if (!cals.length) { await fb('gcal/status', 'PUT', { at: new Date().toISOString(), ok: false, sa: SA.client_email, errors: ['No calendars added yet. Add one in Settings → Google Calendar.'] }); return; }
@@ -86,6 +88,7 @@ async function main() {
         for (const ev of j.items || []) {
           if (ev.status === 'cancelled' || !ev.start) continue;
           if (ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.hubTask) continue; // came from the hub already
+          if (ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.hubChurch) continue; // the hub draws its own church layer
           const all = !!ev.start.date; let sd, st = '', ed, et = '';
           if (all) { sd = ev.start.date; ed = dayAdd(ev.end && ev.end.date || dayAdd(sd, 1), -1); }
           else { const s = local(ev.start.dateTime, tz[c.id]), e = local(ev.end && ev.end.dateTime || ev.start.dateTime, tz[c.id]); sd = s.d; st = s.t; ed = e.d; et = e.t; if (ed > sd && et === '00:00') { ed = dayAdd(ed, -1); et = '23:59'; } }
@@ -141,6 +144,32 @@ async function main() {
       try { await api(`${CAL}/calendars/${encodeURIComponent(p.cal)}/events/${p.gid}`, { method: 'DELETE' }); } catch (e) { if (e.status !== 404 && e.status !== 410) { errors.push(`Removing ${id}: ${e.message}`); continue; } }
       await fb(`gcal/pushed/${id}`, 'DELETE'); pushedN++;
     }
+  }
+
+  // Church calendar → Google: major feasts only (google:true in js/church.js). Each feast has a fixed Google event id
+  // made from its year and name, so a lost record or a rerun updates the same event instead of adding another.
+  const church = churchRaw || {}, churchPushed = church.pushed || {};
+  const cc = cals.find(c => c.push && (!c.member || c.member === 'family'));
+  const want = {};
+  if (cc && !church.off && church.google !== false) for (const e of churchDays(dayAdd(today, -7), dayAdd(today, CHURCH_DAYS))) if (e.google) want['hubch' + Buffer.from(e.key).toString('hex')] = e;
+  for (const [gid, e] of Object.entries(want)) {
+    try {
+      const body = { id: gid, status: 'confirmed', summary: e.title, start: { date: e.date }, end: { date: dayAdd(e.date, 1) }, transparency: 'transparent',
+        description: 'Church calendar (2019 Book of Common Prayer), from the Boyle Family Hub.', extendedProperties: { private: { hubChurch: e.key } } };
+      const sig = crypto.createHash('sha1').update(cc.id + JSON.stringify(body)).digest('hex'), p = churchPushed[gid];
+      if (p && p.cal === cc.id && p.sig === sig) continue;
+      if (p && p.cal !== cc.id) await api(`${CAL}/calendars/${encodeURIComponent(p.cal)}/events/${gid}`, { method: 'DELETE' }).catch(() => {});
+      const url = `${CAL}/calendars/${encodeURIComponent(cc.id)}/events`;
+      await api(`${url}/${gid}`, { method: 'PUT', body: JSON.stringify(body) }).catch(err => { if (err.status === 404) return api(url, { method: 'POST', body: JSON.stringify(body) }); throw err; });
+      await fb(`gcal/church/pushed/${gid}`, 'PUT', { cal: cc.id, sig, date: e.date }); pushedN++;
+    } catch (err) { errors.push(`Sending "${e.title}": ${err.message}`); }
+  }
+  // Past feasts just drop off the list; feasts that were turned off (or the calendar changed) come off Google.
+  for (const [gid, p] of Object.entries(churchPushed)) {
+    if (want[gid]) continue;
+    const keep = cc && !church.off && church.google !== false && p.date < dayAdd(today, -7) && p.cal === cc.id;
+    if (!keep) try { await api(`${CAL}/calendars/${encodeURIComponent(p.cal)}/events/${gid}`, { method: 'DELETE' }); } catch (err) { if (err.status !== 404 && err.status !== 410) { errors.push(`Removing church ${gid}: ${err.message}`); continue; } }
+    await fb(`gcal/church/pushed/${gid}`, 'DELETE'); pushedN++;
   }
 
   await fb('gcal/events', 'PUT', events);

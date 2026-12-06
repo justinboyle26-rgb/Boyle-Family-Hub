@@ -115,7 +115,7 @@ function renderCalendar(_fromFit){
     ft.sort((a,b)=>(evSpan(b)-evSpan(a))||(a.dueTime||'99').localeCompare(b.dueTime||'99'));
     let recurOccs=recurBase.filter(t=>{if(isEvent(t)){const s=evStartFor(t,ds);return!!s&&s!==t.dueDate;}return occursOnDate(t,ds);});
     if(m2)recurOccs=recurOccs.filter(t=>String(t.member)===String(m2.id));
-    const gcalEvs=(ck==='todos')?[]:state.gcalEvents.filter(e=>e.date===ds&&(!m2||String(e.member)===String(m2.id)));
+    const gcalEvs=(ck==='todos')?[]:calEventsOn(ds).filter(e=>!m2||String(e.member)===String(m2.id));
     const items=[];
     gcalEvs.forEach(e=>items.push(`<div class="cal-task-dot gcal-event" style="background:${hexA(gcalC(e),'1f')}" title="${escHtml(e.title)}${e.days!=null?' · '+gcalLabel(e):''}" onclick="event.stopPropagation();calDayClick('${ds}')"><span class="dot" style="background:${gcalC(e)}"></span><span class="lbl">${escHtml(e.title)}</span></div>`));
     const calItem=(t,c,rec)=>{const ev=isEvent(t);const sp=ev?evSpan(t):0;const st=ev?evStartFor(t,ds):null;const tm=ev&&!evAllDay(t)&&st===ds?`<span class="tm">${formatTime(t.dueTime).replace(/:00| /g,'').toLowerCase()}</span>`:(sp&&st!==ds?'<span class="tm">→</span>':'');return`<div class="cal-task-dot${rec?' recur-occ':''} ${ev?'is-event':'is-todo'}${sp?' multi':''}" style="background:${hexA(c,ev?'2a':(rec?'14':'1f'))};--evc:${c}" title="${rec?'Recurring: ':''}${escHtml(t.title)}${ev?' · '+evLabel(t,ds):''}" onclick="calTaskClick(event,'${t.id}')">${ev?'':`<span class="dot" style="background:${c}"></span>`}<span class="lbl"${ev?'':` data-ic="${kindIcon(t)}"`}>${tm}${rec?'↻ ':''}${escHtml(t.title)}</span></div>`;};
@@ -152,7 +152,7 @@ function calDailyItems(ds){
   if(m2)tasks=tasks.filter(t=>String(t.member)===String(m2.id));
   let recur=state.tasks.filter(t=>t.recurrence&&t.dueDate&&!t.completed&&calShow(t)&&(isEvent(t)?(()=>{const s=evStartFor(t,ds);return!!s&&s!==t.dueDate;})():occursOnDate(t,ds)));
   if(m2)recur=recur.filter(t=>String(t.member)===String(m2.id));
-  const gcal=(normCalKind(state.calKind)==='todos')?[]:state.gcalEvents.filter(e=>e.date===ds&&(!m2||String(e.member)===String(m2.id)));
+  const gcal=(normCalKind(state.calKind)==='todos')?[]:calEventsOn(ds).filter(e=>!m2||String(e.member)===String(m2.id));
   return{tasks,recur,gcal};
 }
 function renderDailyBreakout(ds){

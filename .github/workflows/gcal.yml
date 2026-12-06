@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/gcal-sync.mjs', '.github/push-reminders.mjs', '.github/workflows/gcal.yml']
+    paths: ['.github/gcal-sync.mjs', 'js/church.js', '.github/push-reminders.mjs', '.github/workflows/gcal.yml']
 
 permissions:
   contents: read

@@ -138,7 +138,7 @@ function assignablePeople(){return assignees().concat([GROCERIES]);}
 function durationLabel(v){const d=DURATIONS.find(x=>x.v===v);return d?d.label:'';}
 function startOnLabel(v){const s=STARTONS.find(x=>x.v===v);return s?s.label:'';}
 let state={
-  members:[],tasks:[],lists:[],gcalKey:'',gcalId:'',geminiKey:'',theme:'light',meals:{plan:{},library:{},freezer:{}},groc:{items:{}},weatherLoc:null,weather:null,mealWeekOffset:0,gcalEvents:[],familyLinks:[],weights:[],sessions:[],workoutMeta:{},
+  members:[],tasks:[],lists:[],gcalKey:'',gcalId:'',geminiKey:'',theme:'light',meals:{plan:{},library:{},freezer:{}},groc:{items:{}},weatherLoc:null,weather:null,mealWeekOffset:0,gcalEvents:[],church:{},familyLinks:[],weights:[],sessions:[],workoutMeta:{},
   currentMember:'family',currentView:'myday',mainView:'tasks',currentListId:null,
   listView:'kanban',kanbanFilters:{members:[],priorities:[],durations:[],startOns:[]},
   kanbanGroupBy:'status',filterOpen:false,dragTaskId:null,kanbanDragging:false,
@@ -284,8 +284,12 @@ function openList(listId){
 // GOOGLE CALENDAR — FETCH EVENTS
 // ══════════════════════════════════════
 // Synced events (from the GitHub Action) live in Firebase gcal/events and take over from the old API-key fetch.
-function gcalC(e){const m=e&&e.member&&findMember(e.member);return m&&m.color||'#0f9d58';}
-function gcalWho(e){const m=e&&e.member&&findMember(e.member);return m?m.name:(e&&e.cal&&e.cal.length<24?e.cal:'Google');}
+// Church calendar layer (js/church.js): all-day items in the same shape as synced Google events. Settings → Google Calendar turns it off.
+function churchOn(){return!(state.church&&state.church.off);}
+function churchFor(ds){return churchOn()&&typeof churchDays==='function'?churchDays(ds,ds).map(o=>({id:'ch-'+o.key,date:o.date,title:o.title,allDay:true,days:1,day:1,member:'family',cal:'Church',church:true,rank:o.rank})):[];}
+function calEventsOn(ds){return(state.gcalEvents||[]).filter(e=>e.date===ds).concat(churchFor(ds));}
+function gcalC(e){if(e&&e.church)return'#9b3d5c';const m=e&&e.member&&findMember(e.member);return m&&m.color||'#0f9d58';}
+function gcalWho(e){if(e&&e.church)return'Church';const m=e&&e.member&&findMember(e.member);return m?m.name:(e&&e.cal&&e.cal.length<24?e.cal:'Google');}
 function gcalLabel(e){const b=e.time?formatTime(e.time)+(e.end?' – '+formatTime(e.end):''):e.end?'Until '+formatTime(e.end):'All day';return b+(e.days>1?` · day ${e.day} of ${e.days}`:'');}
 async function fetchGoogleCalendarEvents(){
   if(state.gcalSynced){toast('Google Calendar syncs on its own every 10 minutes','info');return;}
@@ -298,7 +302,7 @@ async function fetchGoogleCalendarEvents(){
     const resp=await fetch(url);
     if(!resp.ok)throw new Error('GCal HTTP '+resp.status);
     const data=await resp.json();
-    state.gcalEvents=(data.items||[]).map(ev=>({
+    state.gcalEvents=(data.items||[]).filter(ev=>!(ev.extendedProperties&&ev.extendedProperties.private&&ev.extendedProperties.private.hubChurch)).map(ev=>({
       id:ev.id,
       title:ev.summary||'(No title)',
       date:ev.start?.date||(ev.start?.dateTime?ev.start.dateTime.split('T')[0]:''),
