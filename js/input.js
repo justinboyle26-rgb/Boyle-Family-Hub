@@ -1,96 +1,10 @@
 // ══════════════════════════════════════
-// ON-SCREEN KEYBOARD (slick, built-in)
+// ON-SCREEN KEYBOARD — removed; devices use their own keyboard. Stubs keep old calls harmless.
 // ══════════════════════════════════════
-var vkbTarget=null, vkbShift=false, vkbLayer='abc';
-var vkbEnabled=localStorage.getItem('familyhub_vkb')!=='0';
-const VKB_ABC=[
-  ['1','2','3','4','5','6','7','8','9','0'],
-  ['q','w','e','r','t','y','u','i','o','p'],
-  ['a','s','d','f','g','h','j','k','l'],
-  ['shift','z','x','c','v','b','n','m','back'],
-  ['sym','space','@','.','enter','hide']
-];
-const VKB_SYM=[
-  ['1','2','3','4','5','6','7','8','9','0'],
-  ['!','@','#','$','%','&','*','(',')'],
-  ['-','_','+','=','/',':',';','"'],
-  ['abc',',','?','!','~','back'],
-  ['abc','space','.','enter','hide']
-];
-function vkbIsTypeable(el){
-  if(!vkbEnabled||!el)return false;
-  if(el.tagName==='TEXTAREA')return true;
-  if(el.tagName==='INPUT'){const t=(el.getAttribute('type')||'text').toLowerCase();return ['text','search','url','email','tel','password','number'].includes(t);}
-  return false;
-}
-function vkbRender(){
-  const rows=vkbLayer==='sym'?VKB_SYM:VKB_ABC;
-  let h='';
-  rows.forEach(r=>{
-    h+='<div class="vkb-row">';
-    r.forEach(k=>{
-      const special=['shift','back','enter','space','sym','abc','hide'].includes(k);
-      let label=k;
-      if(k==='shift')label='⇧';
-      else if(k==='back')label='⌫';
-      else if(k==='enter')label='⏎';
-      else if(k==='space')label='␣';
-      else if(k==='sym')label='?123';
-      else if(k==='abc')label='ABC';
-      else if(k==='hide')label='⌄';
-      else if(vkbLayer==='abc'&&vkbShift&&/^[a-z]$/.test(k))label=k.toUpperCase();
-      let cls='vkb-key';
-      if(special)cls+=' vkb-sp';
-      if(k==='space')cls+=' vkb-space';
-      if(k==='shift'&&vkbShift)cls+=' vkb-active-key';
-      h+=`<button type="button" class="${cls}" data-k="${escHtml(k)}">${escHtml(label)}</button>`;
-    });
-    h+='</div>';
-  });
-  document.getElementById('vkb').innerHTML=h;
-}
-function vkbShow(){if(!vkbEnabled)return;vkbRender();setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('.modal')&&a.scrollIntoView)a.scrollIntoView({block:'center',behavior:'smooth'});},260);const kb=document.getElementById('vkb');kb.classList.add('open');kb.setAttribute('aria-hidden','false');document.body.classList.add('vkb-active');}
-function vkbHide(){const kb=document.getElementById('vkb');if(kb){kb.classList.remove('open');kb.setAttribute('aria-hidden','true');}document.body.classList.remove('vkb-active');vkbTarget=null;vkbShift=false;vkbLayer='abc';}
-function vkbInsert(el,ch){
-  let s=null,e2=null;try{s=el.selectionStart;e2=el.selectionEnd;}catch(_){}
-  if(s===null||s===undefined){el.value=(el.value||'')+ch;}
-  else{el.value=el.value.slice(0,s)+ch+el.value.slice(e2);const p=s+ch.length;try{el.setSelectionRange(p,p);}catch(_){}}
-  el.dispatchEvent(new Event('input',{bubbles:true}));
-}
-function vkbBackspace(el){
-  let s=null,e2=null;try{s=el.selectionStart;e2=el.selectionEnd;}catch(_){}
-  if(s===null||s===undefined){el.value=(el.value||'').slice(0,-1);}
-  else if(s!==e2){el.value=el.value.slice(0,s)+el.value.slice(e2);try{el.setSelectionRange(s,s);}catch(_){}}
-  else if(s>0){el.value=el.value.slice(0,s-1)+el.value.slice(e2);try{el.setSelectionRange(s-1,s-1);}catch(_){}}
-  el.dispatchEvent(new Event('input',{bubbles:true}));
-}
-function vkbEnter(el){
-  if(el.tagName==='TEXTAREA'){vkbInsert(el,'\n');return;}
-  el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));
-  el.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));
-}
-function vkbKey(k){
-  if(k==='hide'){const t=vkbTarget;vkbHide();if(t)try{t.blur();}catch(_){}return;}
-  if(k==='shift'){vkbShift=!vkbShift;vkbRender();return;}
-  if(k==='sym'){vkbLayer='sym';vkbRender();return;}
-  if(k==='abc'){vkbLayer='abc';vkbRender();return;}
-  const el=vkbTarget;if(!el)return;
-  if(k==='back'){vkbBackspace(el);return;}
-  if(k==='enter'){vkbEnter(el);return;}
-  let ch=(k==='space')?' ':k;
-  if(vkbLayer==='abc'&&vkbShift&&/^[a-z]$/.test(ch))ch=ch.toUpperCase();
-  vkbInsert(el,ch);
-  if(vkbShift&&vkbLayer==='abc'){vkbShift=false;vkbRender();}
-}
-function vkbInit(){
-  const kb=document.getElementById('vkb');if(!kb)return;
-  const onPress=e=>{const btn=e.target.closest&&e.target.closest('.vkb-key');if(!btn)return;e.preventDefault();vkbKey(btn.dataset.k);};
-  kb.addEventListener('mousedown',onPress);
-  kb.addEventListener('touchstart',onPress,{passive:false});
-  document.addEventListener('focusin',e=>{if(vkbIsTypeable(e.target)){vkbTarget=e.target;try{e.target.setAttribute('inputmode','none');}catch(_){}vkbShow();}});
-  document.addEventListener('focusout',e=>{if(e&&e.target&&e.target.removeAttribute)try{e.target.removeAttribute('inputmode');}catch(_){}setTimeout(()=>{if(!vkbIsTypeable(document.activeElement))vkbHide();},120);});
-}
-function toggleVkbEnabled(){vkbEnabled=!vkbEnabled;localStorage.setItem('familyhub_vkb',vkbEnabled?'1':'0');if(!vkbEnabled)vkbHide();else if(vkbIsTypeable(document.activeElement)){vkbTarget=document.activeElement;vkbShow();}toast(vkbEnabled?'On-screen keyboard enabled':'On-screen keyboard disabled','info');}
+function vkbInit(){try{localStorage.removeItem('familyhub_vkb');}catch(_){}}
+function vkbHide(){}
+function vkbShow(){}
+
 // ══════════════════════════════════════
 // ICON RAIL (collapsed sidebar on Pi / tablet widths)
 // ══════════════════════════════════════
