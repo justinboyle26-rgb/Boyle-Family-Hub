@@ -69,6 +69,7 @@ The hub has no build step. `index.html` holds only the page markup and loads eve
 - `js/glance.js`: Glance idle screen (events, weather, saint of the day), meal plan to groceries, auto-update, saint of the day.
 - `js/groceries-meals.js`: groceries, meal plan and freezer meals.
 - `js/smart.js`: smart hub (brief, auto-roll, kid mode, rotation, dinner ideas, learned groceries, before-you-leave).
+- `js/ask.js`: Ask the hub. Answers questions and turns requests into cards (events, to-dos, groceries, dinners, workouts) that save only when tapped. Built-in rules by default; Gemini when `ask/ai` is on in Firebase and a key is set. Events reach Google Calendar through the normal sync. Guests go through a pre-filled Google Calendar event, because the sync account cannot send invites.
 - `js/push.js`: phone reminders opt-in (Settings → Phone reminders); `.github/push-reminders.mjs` sends them every 10 minutes from the Google Calendar workflow.
 - `js/boot.js`: boot and service worker registration.
 - `sw.js`: offline service worker. If you add a JS or CSS file, add it to `PRECACHE` there and add its tag to `index.html`.

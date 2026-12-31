@@ -166,7 +166,7 @@ function renderGlance(){
   }
   window._glTellDraft=glanceTellDraft();
   // Kiosk nicety: reload once in the 3 AM hour so the wall screen picks up site updates
-  if(new Date().getHours()===3&&Date.now()-GL_BOOT_TS>6*3600000){location.reload();return;}
+  if(new Date().getHours()===3&&Date.now()-GL_BOOT_TS>6*3600000&&!askOpen()){location.reload();return;}
   const now=new Date();const today=todayStr();const hh=now.getHours(),mm=now.getMinutes();const nowHM=`${pad(hh)}:${pad(mm)}`;
   const plan=(state.meals&&state.meals.plan)||{};const wx=state.weather;
   const todays=glanceItemsFor(today,'event');
@@ -199,8 +199,9 @@ function renderGlance(){
   el.innerHTML=`<div class="gl-top"><div class="gl-clock"><div class="gl-time" id="gl-time">${hh%12||12}:${pad(mm)}<span class="gl-ampm">${hh<12?'AM':'PM'}</span></div><div class="gl-date">${now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div></div>${wxNow}</div>
   <div class="gl-tell-bar gl-stay" onclick="event.stopPropagation()">
     <div class="gl-tell">
-      <input type="text" id="gl-tell" placeholder="Tell the hub… milk, eggs · Dentist Tue 3pm @Mom" autocomplete="off" oninput="renderTellPreview()" onkeydown="if(event.key==='Enter')tellTheHub()">
+      <input type="text" id="gl-tell" placeholder="Tell or ask the hub… milk, eggs · What’s on Friday?" autocomplete="off" oninput="renderTellPreview()" onkeydown="if(event.key==='Enter')tellTheHub()">
       <button type="button" class="btn btn-primary btn-sm" onclick="tellTheHub()">Add</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="glanceAsk()">💬 Ask</button>
       <button type="button" class="btn btn-ghost btn-sm" title="Photo of the fridge" onclick="openFridgePhoto()">📷 Fridge</button>
     </div>
     <div class="gl-tell-preview" id="gl-tell-preview"></div>
@@ -273,6 +274,7 @@ function tellGroceryNames(raw){
 function renderTellPreview(){
   const el=document.getElementById('gl-tell-preview');const inp=document.getElementById('gl-tell');if(!el||!inp)return;
   const v=inp.value.trim();window._glTellDraft=inp.value;if(!v){el.innerHTML='';return;}
+  if(askIsQuestion(v)){el.innerHTML='<span>💬 Will ask the hub</span>';return;}
   if(tellLooksGrocery(v)){
     const names=tellGroceryNames(v);const low=/\blow on\b/i.test(v);
     el.innerHTML=`<span>🛒 ${low?'Running low':'Need now'}</span>`+(names.length?names.map(n=>`<span class="qa-chip">${escHtml(n)}</span>`).join(''):'');
@@ -281,8 +283,10 @@ function renderTellPreview(){
   const p=parseQuickTask(v);const chips=quickSummaryChips(p);
   el.innerHTML=`<span>Will add <b>${escHtml(p.title||'…')}</b></span>`+chips.map(x=>`<span class="qa-chip">${escHtml(x)}</span>`).join('');
 }
+function glanceAsk(){const inp=document.getElementById('gl-tell');const v=inp?inp.value.trim():'';if(inp){inp.value='';inp.blur();}window._glTellDraft='';renderTellPreview();openAsk(v);}
 function tellTheHub(){
   const inp=document.getElementById('gl-tell');if(!inp)return;const raw=inp.value.trim();if(!raw)return;
+  if(askIsQuestion(raw)){glanceAsk();return;}
   if(tellLooksGrocery(raw)){
     const names=tellGroceryNames(raw);if(!names.length){toast('Name what to buy','error');return;}
     const st=/\blow on\b/i.test(raw)?'low':'need';
@@ -319,7 +323,7 @@ async function checkForUpdate(){
   try{
     const t=await fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');
     const m=t.match(/const HUB_BUILD='([^']+)'/);
-    if(m&&m[1]!==HUB_BUILD){state.updateReady=true;if(glanceOpen())location.reload();}
+    if(m&&m[1]!==HUB_BUILD){state.updateReady=true;if(glanceOpen()&&!askOpen())location.reload();}
   }catch(_){}
 }
 function updateInit(){clearInterval(_updT);_updT=setInterval(checkForUpdate,10*60000);setTimeout(checkForUpdate,60000);}

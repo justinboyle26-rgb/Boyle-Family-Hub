@@ -82,7 +82,7 @@ function showAuthScreen(msg,err){
 function hideAuthScreen(){const a=document.getElementById('auth-screen');if(a)a.style.display='none';}
 function stopFirebaseListener(){
   const db=getDb();
-  if(db)['tasks','config','workout/weights','workout/sessions','meals','groceries','workout/meta'].forEach(p=>{try{db.ref(p).off();}catch(_){}});
+  if(db)['tasks','config','workout/weights','workout/sessions','meals','groceries','workout/meta','ask'].forEach(p=>{try{db.ref(p).off();}catch(_){}});
   _fbListening=false;
 }
 async function onAuthChanged(user){
